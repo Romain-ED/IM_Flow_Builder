@@ -1,0 +1,644 @@
+# Vonage Air: built-in RCS airline journey.
+#
+# Live-safe: only `reply` and `open_url` actions, so the flow runs unchanged
+# over Live RCS. Image paths live in the "Image slots" variables. Photos are
+# JPEG and the logo is PNG, both formats RCS accepts.
+version: "1.0"
+
+metadata:
+  id: vonage-air
+  name: "Vonage Air: Flight Journey"
+  description: >-
+    Airline journey on RCS: check-in and boarding, flight changes, bags and
+    arrival, and Frequent Flyer rewards with partner offers.
+  channel: rcs
+  trigger: "VONAGE AIR"
+  tags: [airline, travel, check-in, disruption, baggage, loyalty]
+
+brand:
+  name: "Vonage Air"
+  shortName: "Vonage Air"
+  avatar: "/assets/vonage-air/logo.png"
+  logo: "/assets/vonage-air/logo.png"
+  banner: "/assets/vonage-air/banner.jpg"
+  verified: true
+  description: "Flight updates, check-in and rewards"
+  website: "https://vonageair.example"
+  supportPhone: "+1 202 555 0152"
+  email: "care@vonageair.example"
+  rcsProfile:
+    displayName: "Vonage Air"
+    subtitle: "Flight updates, check-in and rewards"
+    brandLabel: "Vonage Air"
+    phone: "+1 202 555 0152"
+    websiteLabel: "vonageair.example"
+    websiteUrl: "https://vonageair.example"
+    email: "care@vonageair.example"
+    imageCount: 3
+    imageUrls:
+      - "/assets/vonage-air/welcome-hero.jpg"
+      - "/assets/vonage-air/boarding-pass.jpg"
+      - "/assets/vonage-air/arrival-welcome.jpg"
+    privacyPolicyUrl: "https://vonageair.example/privacy"
+    termsUrl: "https://vonageair.example/terms"
+
+defaults:
+  messageDelayMs: 600
+  typingDurationMs: 900
+  locale: en-AU
+  timezone: Australia/Sydney
+  showTimestamps: true
+
+variables:
+  customerName: Chloe
+  lastName: Harper
+  tier: Silver
+  points: "2,350"
+  pointsToGold: "1,650"
+  bookingReference: KQ7M2P
+  flightNumber: VA412
+  originCode: SYD
+  originCity: Sydney
+  originAirport: Sydney Airport
+  destinationCode: OOL
+  destinationCity: Gold Coast
+  destinationAirport: Gold Coast Airport
+  departureDate: "Thu 14 May"
+  departureTime: "07:40"
+  arrivalTime: "08:55"
+  boardingTime: "07:05"
+  boardingGroup: "3"
+  gate: "12"
+  seat: "14C"
+  seatFee: included
+  checkedIn: false
+  delayMinutes: 45
+  newDeparture: "08:25"
+  bagStatus: ""
+  extraItem: ""
+  extrasTotal: ""
+  offersOptIn: true
+
+  # ---- Image slots -------------------------------------------------
+  # Sizes match the image spec. To swap artwork, replace the file and bump
+  # the ?v=N suffix so browsers fetch the new file.
+  imgWelcome: "/assets/vonage-air/welcome-hero.jpg?v=2"            # 1200x800 tall
+  imgBoardingPass: "/assets/vonage-air/boarding-pass.jpg?v=2"      # 1200x800 tall
+  imgArrival: "/assets/vonage-air/arrival-welcome.jpg?v=2"         # 1200x800 tall
+  imgMemberCard: "/assets/vonage-air/member-card.jpg?v=2"          # 1200x800 tall
+  imgCheckinReminder: "/assets/vonage-air/checkin-reminder.jpg?v=2" # 1188x504 medium
+  imgDelayAlert: "/assets/vonage-air/delay-alert.jpg?v=2"          # 1188x504 medium
+  imgHotelOffer: "/assets/vonage-air/hotel-offer.jpg?v=2"          # 1188x504 medium
+  imgBagTracking: "/assets/vonage-air/bag-tracking.jpg?v=2"        # 1188x504 medium
+  imgCardOffer: "/assets/vonage-air/card-offer.jpg?v=2"            # 1188x504 medium
+  imgBagTag: "/assets/vonage-air/bag-tag.jpg?v=2"                  # 1188x336 short
+  imgHubCheckin: "/assets/vonage-air/hub-checkin.jpg?v=2"          # 1600x900 carousel
+  imgHubDisruption: "/assets/vonage-air/hub-disruption.jpg?v=2"    # 1600x900 carousel
+  imgHubBags: "/assets/vonage-air/hub-bags.jpg?v=2"                # 1600x900 carousel
+  imgHubFlyer: "/assets/vonage-air/hub-flyer.jpg?v=2"              # 1600x900 carousel
+  imgSeatWindow: "/assets/vonage-air/seat-window.jpg?v=2"          # 1600x900 carousel
+  imgSeatAisle: "/assets/vonage-air/seat-aisle.jpg?v=2"            # 1600x900 carousel
+  imgSeatLegroom: "/assets/vonage-air/seat-legroom.jpg?v=2"        # 1600x900 carousel
+  imgOfferCarHire: "/assets/vonage-air/offer-car-hire.jpg?v=2"     # 1600x900 carousel
+  imgOfferThemePark: "/assets/vonage-air/offer-theme-park.jpg?v=2" # 1600x900 carousel
+  imgDestSurfers: "/assets/vonage-air/dest-surfers.jpg?v=2"        # 1600x900 carousel
+  imgDestBurleigh: "/assets/vonage-air/dest-burleigh.jpg?v=2"      # 1600x900 carousel
+  imgExtraBag: "/assets/vonage-air/extra-bag.jpg?v=2"              # 1600x900 carousel
+  imgExtraLounge: "/assets/vonage-air/extra-lounge.jpg?v=2"        # 1600x900 carousel
+  imgExtraMeal: "/assets/vonage-air/extra-meal.jpg?v=2"            # 1600x900 carousel
+
+triggers:
+  - keywords: [boarding]
+    next: checkin-reminder
+  - keywords: [delay]
+    next: delay-alert
+    set:
+      delayMinutes: 45
+      newDeparture: "08:25"
+  - keywords: [delayed]
+    next: delay-alert
+    set:
+      delayMinutes: 135
+      newDeparture: "10:20"
+  - keywords: [baggage]
+    next: bag-tag
+  - keywords: [points]
+    next: member-card
+  - keywords: [menu, help]
+    next: hub
+
+start: welcome
+
+nodes:
+  # --------------------------------------------------
+  # WELCOME AND HUB
+  # --------------------------------------------------
+  - id: welcome
+    label: "Welcome"
+    messages:
+      - type: text
+        text: "Good morning {{customerName}} 👋 Your trip to {{destinationCity}} is almost here."
+      - type: rich_card
+        image: "{{imgWelcome}}"
+        mediaHeight: tall
+        title: "✈️ {{flightNumber}} · {{originCity}} → {{destinationCity}}"
+        description: "Departs {{departureTime}} from {{originAirport}}. Boarding {{boardingTime}} at gate {{gate}}."
+        actions:
+          - type: reply
+            label: "Explore my trip"
+            next: hub
+
+  - id: hub
+    label: "Hub: four use cases"
+    messages:
+      - type: text
+        text: "What can we help with, {{customerName}}?"
+      - type: carousel
+        mediaHeight: medium
+        cards:
+          - id: check-in
+            image: "{{imgHubCheckin}}"
+            title: "Check-in and boarding"
+            description: "Choose your seat, get your boarding pass and see Gold Coast offers."
+            actions:
+              - type: reply
+                label: "Check in"
+                next: checkin-reminder
+          - id: flight-changes
+            image: "{{imgHubDisruption}}"
+            title: "Flight changes"
+            description: "Delays, rebooking and help from our care team."
+            actions:
+              - type: reply
+                label: "Get help"
+                next: delay-alert
+                set:
+                  delayMinutes: 45
+                  newDeparture: "08:25"
+          - id: bags
+            image: "{{imgHubBags}}"
+            title: "Bags and arrival"
+            description: "Track your bag and plan your first day on the coast."
+            actions:
+              - type: reply
+                label: "Track my bag"
+                next: bag-tag
+          - id: frequent-flyer
+            image: "{{imgHubFlyer}}"
+            title: "Frequent Flyer"
+            description: "Your status, points, extras and partner rewards."
+            actions:
+              - type: reply
+                label: "View rewards"
+                next: member-card
+
+  # --------------------------------------------------
+  # CHECK-IN AND BOARDING
+  # --------------------------------------------------
+  - id: checkin-reminder
+    label: "Check-in reminder"
+    messages:
+      - type: rich_card
+        image: "{{imgCheckinReminder}}"
+        mediaHeight: medium
+        title: "Check-in is open for {{flightNumber}}"
+        description: "{{originCity}} to {{destinationCity}} on {{departureDate}}, departing {{departureTime}}. Booking {{bookingReference}}."
+        actions:
+          - type: reply
+            label: "Choose my seat"
+            next: seat-select
+          - type: reply
+            label: "Back to menu"
+            next: hub
+
+  - id: seat-select
+    label: "Seat selection"
+    messages:
+      - type: text
+        text: "Pick a seat for {{flightNumber}}. Paid seats are charged to your booking."
+      - type: carousel
+        mediaHeight: medium
+        cards:
+          - id: seat-14a
+            image: "{{imgSeatWindow}}"
+            title: "14A Window"
+            description: "Window view. +$29 for this flight."
+            actions:
+              - type: reply
+                label: "Choose 14A"
+                next: checkin-complete
+                set:
+                  seat: "14A"
+                  seatFee: "$29"
+          - id: seat-14c
+            image: "{{imgSeatAisle}}"
+            title: "14C Aisle"
+            description: "Easy access near the galley. Included with your fare."
+            actions:
+              - type: reply
+                label: "Choose 14C"
+                next: checkin-complete
+                set:
+                  seat: "14C"
+                  seatFee: included
+          - id: seat-15a
+            image: "{{imgSeatLegroom}}"
+            title: "15A Extra legroom"
+            description: "Extra space at the exit row. +$49 for this flight."
+            actions:
+              - type: reply
+                label: "Choose 15A"
+                next: checkin-complete
+                set:
+                  seat: "15A"
+                  seatFee: "$49"
+
+  - id: checkin-complete
+    label: "Check-in complete"
+    set:
+      checkedIn: true
+    messages:
+      - type: text
+        text: "You're checked in, {{customerName}}. Seat {{seat}} is confirmed."
+    next: boarding-pass
+
+  - id: boarding-pass
+    label: "Boarding pass"
+    messages:
+      - type: rich_card
+        image: "{{imgBoardingPass}}"
+        mediaHeight: tall
+        title: "Boarding pass · {{flightNumber}} · Seat {{seat}}"
+        description: "{{customerName}} {{lastName}} · {{originCode}} to {{destinationCode}} · Gate {{gate}} · Boarding {{boardingTime}}, group {{boardingGroup}}"
+        actions:
+          - type: reply
+            label: "Gold Coast offers"
+            next: gold-coast-offers
+          - type: reply
+            label: "Back to menu"
+            next: hub
+
+  - id: gold-coast-offers
+    label: "Gold Coast partner offers"
+    messages:
+      - type: text
+        text: "Getting around {{destinationCity}}? Two offers from our partners."
+      - type: carousel
+        mediaHeight: medium
+        cards:
+          - id: car-hire
+            image: "{{imgOfferCarHire}}"
+            title: "Coastline Car Hire"
+            description: "15% off a car collected at Gold Coast Airport. Book before you fly."
+            actions:
+              - type: open_url
+                label: "Book a car"
+                url: "https://coastlinehire.example/va412"
+          - id: theme-park
+            image: "{{imgOfferThemePark}}"
+            title: "Surfside Adventure Park"
+            description: "20% off day passes for you and one guest."
+            actions:
+              - type: open_url
+                label: "Get tickets"
+                url: "https://surfsideadventure.example/va412"
+      - type: text
+        text: "Not interested? You can stop these offers at any time."
+      - type: suggested_replies
+        options:
+          - label: "Stop these offers"
+            next: offers-preferences
+          - label: "Back to menu"
+            next: hub
+
+  - id: offers-preferences
+    label: "Stop partner offers"
+    set:
+      offersOptIn: false
+    messages:
+      - type: text
+        text: "Done. We won't send partner offers. You'll still get flight updates."
+      - type: suggested_replies
+        options:
+          - label: "Back to menu"
+            next: hub
+
+  # --------------------------------------------------
+  # FLIGHT CHANGES
+  # --------------------------------------------------
+  - id: delay-alert
+    label: "Delay alert"
+    messages:
+      - type: rich_card
+        image: "{{imgDelayAlert}}"
+        mediaHeight: medium
+        title: "{{flightNumber}} is delayed {{delayMinutes}} minutes"
+        description: "New departure {{newDeparture}} from {{originAirport}}. Booking {{bookingReference}} is updated."
+    condition:
+      variable: delayMinutes
+      operator: greater_than
+      value: 120
+    then: delay-long
+    else: delay-options
+
+  - id: delay-long
+    label: "Long delay care"
+    messages:
+      - type: text
+        text: "A delay this long includes a $25 meal voucher. Show this message at any terminal café."
+      - type: rich_card
+        image: "{{imgHotelOffer}}"
+        mediaHeight: medium
+        title: "Broadwater Stays: 25% off tonight"
+        description: "Rooms near Sydney Airport if your flight is delayed overnight. Terms apply."
+        actions:
+          - type: open_url
+            label: "Book a room"
+            url: "https://broadwaterstays.example/va412"
+          - type: reply
+            label: "Continue"
+            next: delay-options
+
+  - id: delay-options
+    label: "Delay options"
+    messages:
+      - type: text
+        text: "Your options, {{customerName}}. Our care team is open 6am to 10pm daily."
+      - type: suggested_actions
+        actions:
+          - type: reply
+            label: "Keep new time"
+            next: delay-keep
+          - type: reply
+            label: "Rebook me"
+            next: rebook
+          - type: open_url
+            label: "Talk to care"
+            url: "https://vonageair.example/care"
+
+  - id: delay-keep
+    label: "Keep new time"
+    messages:
+      - type: text
+        text: "Your seat {{seat}} is held for the new time, {{newDeparture}}. We'll message you if it changes again."
+      - type: suggested_replies
+        options:
+          - label: "Back to menu"
+            next: hub
+
+  - id: rebook
+    label: "Rebook"
+    messages:
+      - type: text
+        text: "Two later flights to Gold Coast. Pick the one that suits you."
+      - type: suggested_replies
+        options:
+          - label: "VA414 at 10:05"
+            next: rebook-confirmed
+            set:
+              flightNumber: VA414
+              newDeparture: "10:05"
+          - label: "VA416 at 13:10"
+            next: rebook-confirmed
+            set:
+              flightNumber: VA416
+              newDeparture: "13:10"
+
+  - id: rebook-confirmed
+    label: "Rebooking confirmed"
+    messages:
+      - type: text
+        text: "You're rebooked on {{flightNumber}}, departing {{newDeparture}}. Your bag moves with you."
+      - type: suggested_replies
+        options:
+          - label: "Back to menu"
+            next: hub
+
+  # --------------------------------------------------
+  # BAGS AND ARRIVAL
+  # --------------------------------------------------
+  - id: bag-tag
+    label: "Bag tag"
+    messages:
+      - type: rich_card
+        image: "{{imgBagTag}}"
+        mediaHeight: short
+        title: "Bag tag 0412 5873 3091"
+        description: "Dropped at bag drop: 1 bag, 23 kg on {{flightNumber}} to {{destinationCity}}."
+        actions:
+          - type: reply
+            label: "Track my bag"
+            next: bag-tracking
+
+  - id: bag-tracking
+    label: "Bag loaded"
+    set:
+      bagStatus: loaded
+    messages:
+      - type: rich_card
+        image: "{{imgBagTracking}}"
+        mediaHeight: medium
+        title: "Loaded onto {{flightNumber}}"
+        description: "Your bag left {{originCity}} with the flight."
+        actions:
+          - type: reply
+            label: "Where is it now?"
+            next: bag-arrived
+
+  - id: bag-arrived
+    label: "Bag arrived"
+    set:
+      bagStatus: arrived
+    messages:
+      - type: text
+        text: "Your bag is on carousel 2 at {{destinationAirport}}."
+      - type: suggested_replies
+        options:
+          - label: "I have my bag"
+            next: arrival-welcome
+          - label: "Deliver to me"
+            next: bag-delivered
+          - label: "It's missing"
+            next: bag-missing
+
+  - id: bag-delivered
+    label: "Bag delivery"
+    set:
+      bagStatus: delivered
+    messages:
+      - type: text
+        text: "Your bag is on its way to your address in Broadbeach. Delivery takes about 3 hours and is free for {{tier}} members."
+      - type: suggested_replies
+        options:
+          - label: "Back to menu"
+            next: hub
+
+  - id: bag-missing
+    label: "Missing bag"
+    messages:
+      - type: text
+        text: "Sorry about that. Bag 0412 5873 3091 hasn't arrived. Start a claim and we'll track it for you."
+      - type: suggested_actions
+        actions:
+          - type: open_url
+            label: "Start a bag claim"
+            url: "https://vonageair.example/bags/claim"
+          - type: reply
+            label: "Back to menu"
+            next: hub
+
+  - id: arrival-welcome
+    label: "Arrival"
+    messages:
+      - type: rich_card
+        image: "{{imgArrival}}"
+        mediaHeight: tall
+        title: "Welcome to the Gold Coast, {{customerName}}"
+        description: "You landed at {{arrivalTime}} at {{destinationAirport}}. Here's what to do first."
+        actions:
+          - type: reply
+            label: "Explore the coast"
+            next: destinations
+          - type: reply
+            label: "Back to menu"
+            next: hub
+
+  - id: destinations
+    label: "Destinations"
+    messages:
+      - type: text
+        text: "Two spots to start with."
+      - type: carousel
+        mediaHeight: medium
+        cards:
+          - id: surfers-paradise
+            image: "{{imgDestSurfers}}"
+            title: "Surfers Paradise"
+            description: "Beach, boardwalk and skyline views."
+            actions:
+              - type: open_url
+                label: "Plan a visit"
+                url: "https://vonageair.example/destinations/surfers-paradise"
+          - id: burleigh-heads
+            image: "{{imgDestBurleigh}}"
+            title: "Burleigh Heads"
+            description: "Surf breaks, national park walks and cafés."
+            actions:
+              - type: open_url
+                label: "Plan a visit"
+                url: "https://vonageair.example/destinations/burleigh-heads"
+      - type: suggested_replies
+        options:
+          - label: "Back to menu"
+            next: hub
+
+  # --------------------------------------------------
+  # FREQUENT FLYER AND EXTRAS
+  # --------------------------------------------------
+  - id: member-card
+    label: "Frequent Flyer status"
+    messages:
+      - type: rich_card
+        image: "{{imgMemberCard}}"
+        mediaHeight: tall
+        title: "{{tier}} member · {{points}} points"
+        description: "{{pointsToGold}} points to Gold. Earn on flights, card spend and partner stores."
+        actions:
+          - type: reply
+            label: "Browse extras"
+            next: extras
+          - type: reply
+            label: "Earn with a card"
+            next: card-offer
+
+  - id: extras
+    label: "Extras"
+    messages:
+      - type: text
+        text: "Add to {{flightNumber}}. Prices are in AUD and go on your booking."
+      - type: carousel
+        mediaHeight: medium
+        cards:
+          - id: extra-bag
+            image: "{{imgExtraBag}}"
+            title: "Extra bag, 23 kg"
+            description: "One more checked bag. $45 for this flight."
+            actions:
+              - type: reply
+                label: "Add bag"
+                next: extras-confirmed
+                set:
+                  extraItem: "Extra bag, 23 kg"
+                  extrasTotal: "$45"
+          - id: lounge-pass
+            image: "{{imgExtraLounge}}"
+            title: "Lounge pass"
+            description: "Quiet seats, coffee and snacks before you board. $35."
+            actions:
+              - type: reply
+                label: "Add lounge"
+                next: extras-confirmed
+                set:
+                  extraItem: "Lounge pass"
+                  extrasTotal: "$35"
+          - id: meal-preorder
+            image: "{{imgExtraMeal}}"
+            title: "Meal pre-order"
+            description: "Choose a hot meal for your flight. $18."
+            actions:
+              - type: reply
+                label: "Pre-order"
+                next: extras-confirmed
+                set:
+                  extraItem: "Meal pre-order"
+                  extrasTotal: "$18"
+
+  - id: extras-confirmed
+    label: "Extra added"
+    messages:
+      - type: text
+        text: "Added: {{extraItem}} for {{extrasTotal}}. It's on booking {{bookingReference}}."
+      - type: suggested_replies
+        options:
+          - label: "Earn with a card"
+            next: card-offer
+          - label: "Back to menu"
+            next: hub
+
+  - id: card-offer
+    label: "Card offer gate"
+    condition:
+      variable: offersOptIn
+      operator: equals
+      value: true
+    then: card-offer-show
+    else: offers-paused
+
+  - id: card-offer-show
+    label: "Currawong Card offer"
+    messages:
+      - type: rich_card
+        image: "{{imgCardOffer}}"
+        mediaHeight: medium
+        title: "Currawong Card: 2 points per $1"
+        description: "Earn double points for 90 days on your first purchase. Subject to approval."
+        actions:
+          - type: open_url
+            label: "Apply now"
+            url: "https://currawongcard.example/apply/va412"
+          - type: reply
+            label: "Not now"
+            next: hub
+          - type: reply
+            label: "Stop these offers"
+            next: offers-preferences
+
+  - id: offers-paused
+    label: "Offers paused"
+    messages:
+      - type: text
+        text: "Partner offers are paused on your account, so there's no card offer to show."
+      - type: suggested_replies
+        options:
+          - label: "Back to menu"
+            next: hub

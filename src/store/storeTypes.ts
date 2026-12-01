@@ -78,6 +78,8 @@ export interface SimulatorState {
 
   toast: { id: string; message: string } | null
   externalActionModal: Action | null
+  /** Page shown in the in-phone web sheet for an `open_url` with `target: in_app`. */
+  webSheetUrl: string | null
   activeListSheet: NormalizedMessage | null
   boardingPassPreview: NormalizedMessage | null
 
@@ -127,6 +129,7 @@ export interface SimulatorState {
   openBoardingPassPreview: (message: NormalizedMessage) => void
   closeBoardingPassPreview: () => void
   closeExternalActionModal: () => void
+  closeWebSheet: () => void
   showToast: (message: string) => void
   dismissToast: () => void
 

@@ -107,6 +107,21 @@ describe('SSO gate', () => {
     }
   })
 
+  it('serves Vonage Air Live RCS images to Vonage without a session, and nothing else under that folder', async () => {
+    const base = await start()
+    const image = await fetch(`${base}/assets/vonage-air/banner.jpg`, { redirect: 'manual' })
+    expect(image.status).not.toBe(401)
+    expect(image.status).not.toBe(302)
+    for (const path of [
+      '/assets/vonage-air/logo.svg',
+      '/assets/vonage-air/nested/banner.png',
+      '/assets/vonage-air/%2e%2e/%2e%2e/package.json',
+      '/assets/vonage-air-other/banner.png',
+    ]) {
+      expect((await fetch(`${base}${path}`, { redirect: 'manual' })).status, path).toBe(401)
+    }
+  })
+
   it('accepts a valid signed session and rejects tampered, wrongly signed and expired ones', async () => {
     const base = await start()
     const session = { sub: 'user-1', exp: now() + 600 }

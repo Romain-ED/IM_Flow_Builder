@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand'
 import { findNode, resolveAction, resolveBoardingPassAction, resolveChoice, resolveFreeText, resolveInputSubmission, resolveListRow } from '../../engine/ConversationEngine'
 import { matchTrigger } from '../../engine/triggerMatcher'
+import { safeWebUrl } from '../../engine/openUrl'
 import { consumeRcsTrailingSuggestions } from '../../engine/messageAttachment'
 import { downloadBoardingPassImage } from '../../utils/boardingPassFile'
 import { findActiveInput } from '../../utils/selectors'
@@ -38,6 +39,21 @@ export const createInteractionSlice = (ctx: StoreContext): StateCreator<Simulato
       }
       if (action.type !== 'reply') {
         const history = s.channel === 'rcs' ? consumeRcsTrailingSuggestions(s.history, s.currentNodeId) : s.history
+        if (action.type === 'open_url' && action.target) {
+          const href = safeWebUrl(action.url)
+          if (!href) {
+            get().showToast('Link blocked: only http and https links can open')
+            return
+          }
+          // Opened synchronously inside the click, so the browser allows the new tab.
+          if (action.target === 'external') window.open(href, '_blank', 'noopener,noreferrer')
+          set((state) => ({
+            history,
+            events: [...state.events, { type: 'external_action', at: Date.now(), action }],
+            ...(action.target === 'in_app' ? { webSheetUrl: href } : {}),
+          }))
+          return
+        }
         set((state) => ({
           history,
           events: [...state.events, { type: 'external_action', at: Date.now(), action }],

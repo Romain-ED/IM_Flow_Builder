@@ -123,7 +123,7 @@ src/
                              scenario, custom scenarios)
 
   scenarios/                 singapore-airlines.yaml (default),
-                             restaurant.yaml, index.ts (registry)
+                             restaurant.yaml, vonage-air.yaml, index.ts (registry)
 
   utils/                     flowSource (JSON/YAML parse+serialize),
                              shareLink (gzip + base64url URL encoding),
@@ -242,7 +242,7 @@ Every type below renders on both channels — a type a channel doesn't natively 
 | `rich_card` | optional text `header` (or media `image`, not both) + title/description + optional `footer` + up to a few buttons | WhatsApp (interactive message: header/body/footer/buttons), RCS (rich card — no header/footer fields, so those only render on WhatsApp) |
 | `carousel` | horizontally scrollable cards, each with its own buttons | WhatsApp (Carousel Template, Meta-approved, 10 cards / 2 buttons each), RCS (2–10 cards / 4 buttons each) |
 | `suggested_replies` | inline reply chips | WhatsApp (reply buttons, max 3), RCS (suggestion chips, max 11) |
-| `suggested_actions` | `open_url` / `call` / `location` / `calendar` / `custom` (each shows a simulated modal) | `reply`/`open_url` only — the others have no real WhatsApp button equivalent |
+| `suggested_actions` | `open_url` / `call` / `location` / `calendar` / `custom` (each shows a simulated modal; `open_url` with `target: external` opens a browser tab, or `target: in_app` opens a sheet in the phone) | `reply`/`open_url` only — the others have no real WhatsApp button equivalent |
 | `list` | opens a bottom-sheet menu of sections/rows, with optional text-only `header`/`footer` | WhatsApp (native list picker; header/footer only render on WhatsApp) |
 | `location` | map-preview card with an "Open in Maps" simulated action | WhatsApp, RCS |
 | `product_catalog` | horizontally scrollable products, each with "Add to cart" (simulated) | WhatsApp (multi-product/catalog message) |

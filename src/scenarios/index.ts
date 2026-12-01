@@ -5,6 +5,7 @@ import progadgetLaosSource from './progadget-laos.yaml?raw'
 import ltcLaoTelecomSource from './ltc-lao-telecom.yaml?raw'
 import dominosSingaporeRcsDemoSource from './dominos-singapore-rcs-demo.yaml?raw'
 import vbankMultifinanceSource from './vbank-multifinance.yaml?raw'
+import vonageAirSource from './vonage-air.yaml?raw'
 import rcsDemoMenuSource from './rcs-demo-menu.yaml?raw'
 
 export interface BuiltInScenario {
@@ -56,6 +57,12 @@ export const BUILT_IN_SCENARIOS: BuiltInScenario[] = [
     name: 'V Bank: From just curious to first repayment',
     description: 'Discovery → indicative eligibility → Personal Loan application → first repayment.',
     source: vbankMultifinanceSource,
+  },
+  {
+    id: 'vonage-air',
+    name: 'Vonage Air: Flight Journey',
+    description: 'Check-in and boarding, flight changes, bags and arrival, and Frequent Flyer rewards with partner offers.',
+    source: vonageAirSource,
   },
   {
     id: 'rcs-demo-menu',

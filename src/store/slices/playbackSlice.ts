@@ -115,6 +115,7 @@ export const createPlaybackSlice = (ctx: StoreContext): StateCreator<SimulatorSt
         playToken: token,
         toast: null,
         externalActionModal: null,
+        webSheetUrl: null,
         activeListSheet: null,
         boardingPassPreview: null,
       })
@@ -135,6 +136,7 @@ export const createPlaybackSlice = (ctx: StoreContext): StateCreator<SimulatorSt
         isTyping: false,
         activeListSheet: null,
         externalActionModal: null,
+        webSheetUrl: null,
       })
     },
 

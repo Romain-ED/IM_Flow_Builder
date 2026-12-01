@@ -123,7 +123,7 @@ The same log is available beside the phone: turn on **RCS messages panel** under
 - Use only `reply` or `open_url` actions in live RCS content. `system_action`, lists, simulator-only cards, and call/location/calendar/custom action variants fail preflight.
 - Keep RCS limits: text ≤ 3,000 UTF-8 characters; media URL ≤ 2,000 characters; file ≤ 100 MB; carousel 2–10 cards; reply chips ≤ 11; action chips/card buttons ≤ 4.
 
-The Singapore Airlines scenario is the reference live-safe flow. Its boarding pass is a public per-seat PNG image (`boarding-pass-<seat>.png`) rather than a local simulator download/wallet action.
+The Singapore Airlines scenario is the reference live-safe flow. Its boarding pass is a public per-seat PNG image (`boarding-pass-<seat>.png`) rather than a local simulator download/wallet action. The Vonage Air scenario is also live-safe. Its images live in `/assets/vonage-air/`, which Vonage can fetch without signing in, the same as the Domino's promo folder. Only raster files directly in that folder are public.
 
 
 ### Single-instance Developer Mode storage

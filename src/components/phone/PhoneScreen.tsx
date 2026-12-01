@@ -7,6 +7,7 @@ import { Composer } from './Composer'
 import { ListSheet } from './ListSheet'
 import { BoardingPassPreviewModal } from './BoardingPassPreviewModal'
 import { ExternalActionModal } from './ExternalActionModal'
+import { WebSheet } from './WebSheet'
 import { Toast } from './Toast'
 import { LiveStateIndicator } from './LiveStateIndicator'
 import { BusinessProfileView } from './BusinessProfileView'
@@ -37,6 +38,7 @@ export function PhoneScreen() {
         {!liveSessionActive && <ListSheet />}
         {!liveSessionActive && <BoardingPassPreviewModal />}
         {!liveSessionActive && <ExternalActionModal />}
+        {!liveSessionActive && <WebSheet />}
         {!liveSessionActive && <Toast />}
         <BusinessProfileView
           brand={configuredBrand}

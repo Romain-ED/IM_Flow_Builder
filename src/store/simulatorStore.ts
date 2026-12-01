@@ -64,6 +64,7 @@ export const useSimulatorStore = create<SimulatorState>((set, get, api) => {
 
     toast: null,
     externalActionModal: null,
+    webSheetUrl: null,
     activeListSheet: null,
     boardingPassPreview: null,
 

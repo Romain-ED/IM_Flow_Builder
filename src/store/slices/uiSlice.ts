@@ -4,7 +4,7 @@ import type { SimulatorState } from '../storeTypes'
 import type { StoreContext } from '../storeContext'
 import { persistPrefs } from '../storeHelpers'
 
-export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'openListSheet' | 'closeListSheet' | 'openBoardingPassPreview' | 'closeBoardingPassPreview' | 'closeExternalActionModal' | 'showToast' | 'dismissToast' | 'togglePause' | 'toggleFastMode' | 'togglePresenterMode' | 'toggleDebugPanel' | 'toggleRcsMessagesPanel' | 'toggleDebugWarnings' | 'setChannel' | 'setPhonePlatform' | 'setStartNodeOverride'>> => (set) => {
+export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'openListSheet' | 'closeListSheet' | 'openBoardingPassPreview' | 'closeBoardingPassPreview' | 'closeExternalActionModal' | 'closeWebSheet' | 'showToast' | 'dismissToast' | 'togglePause' | 'toggleFastMode' | 'togglePresenterMode' | 'toggleDebugPanel' | 'toggleRcsMessagesPanel' | 'toggleDebugWarnings' | 'setChannel' | 'setPhonePlatform' | 'setStartNodeOverride'>> => (set) => {
   const { isLocked } = ctx
   return {
     openListSheet: (message) => set({ activeListSheet: message }),
@@ -12,6 +12,7 @@ export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [
     openBoardingPassPreview: (message) => set({ boardingPassPreview: message }),
     closeBoardingPassPreview: () => set({ boardingPassPreview: null }),
     closeExternalActionModal: () => set({ externalActionModal: null }),
+    closeWebSheet: () => set({ webSheetUrl: null }),
     showToast: (message) => set({ toast: { id: createId('toast'), message } }),
     dismissToast: () => set({ toast: null }),
 

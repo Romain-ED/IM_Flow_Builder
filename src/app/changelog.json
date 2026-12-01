@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.37.0",
+    "date": "2026-12-01",
+    "changes": [
+      "Enhancement: `open_url` actions take an optional `target`. `external` opens the link in a new browser tab, and `in_app` shows the page in a sheet inside the phone with an \"Open in browser\" button. Omitting `target` keeps the simulated notice, so existing scenarios behave as before. Only http and https links open. Many sites block framing, so an in-app page can appear blank."
+    ]
+  },
+  {
+    "version": "0.36.0",
+    "date": "2026-11-30",
+    "changes": [
+      "Enhancement: Vonage Air built-in RCS scenario. The trigger VONAGE AIR opens a hub with check-in and boarding, flight changes, bags and arrival, and Frequent Flyer with partner offers. Shortcut keywords work once the flow has started: boarding, delay, delayed, baggage, points, menu, help. Live-safe (reply and open_url only). Images are in public/assets/vonage-air/: JPEG photos and a PNG logo.",
+      "Enhancement: /assets/vonage-air/ raster images are fetchable by Vonage for Live RCS without sign-in, the same as the Domino's folder. Vonage Air is the fourth card on the RCS MENU carousel."
+    ]
+  },
+  {
     "version": "0.35.0",
     "date": "2026-11-20",
     "changes": [

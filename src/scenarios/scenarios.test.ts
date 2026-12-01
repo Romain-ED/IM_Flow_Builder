@@ -40,7 +40,7 @@ describe('RCS capacity regressions', () => {
 
     expect(new Set(triggers.map(normalizeScenarioTrigger)).size).toBe(triggers.length)
     expect(validateBuiltInRcsTriggers()).toEqual([])
-    expect(triggers).toHaveLength(4)
+    expect(triggers).toHaveLength(5)
   })
 
   it('authors the RCS Demo Menu with one real-logo card per selectable RCS built-in', () => {
@@ -59,6 +59,7 @@ describe('RCS capacity regressions', () => {
       'singapore-airlines',
       'dominos-singapore-rcs-demo',
       'vbank-multifinance-first-repayment',
+      'vonage-air',
     ])
     const welcome = flow.nodes.find((node) => node.id === 'welcome')!
     expect(welcome.messages).toHaveLength(1)
@@ -70,6 +71,7 @@ describe('RCS capacity regressions', () => {
       { id: 'singapore-airlines', image: '/assets/singapore-airlines/banner.jpg', startScenarioId: 'singapore-airlines' },
       { id: 'dominos-singapore-rcs-demo', image: '/assets/dominos-singapore-rcs-demo/banner.jpg', startScenarioId: 'dominos-singapore-rcs-demo' },
       { id: 'vbank-multifinance-first-repayment', image: '/assets/V%20Bank/logo%20carousel.jpg', startScenarioId: 'vbank-multifinance-first-repayment' },
+      { id: 'vonage-air', image: '/assets/vonage-air/banner.jpg', startScenarioId: 'vonage-air' },
     ])
     expect(carousel.cards.some((card) => card.id === 'rcs-demo-menu')).toBe(false)
   })
@@ -169,6 +171,7 @@ describe('built-in RCS profile audit', () => {
     beerlao: { owner: 'beerlao', displayName: 'Beerlao', subtitle: 'Account access and event information', phone: '+1 202 555 0125', website: 'beerlao.example', email: 'support@beerlao.example', verified: true, banner: '/assets/beerlao/event-boun-souang-heua-promo.png', imageCount: 1, images: ['/assets/beerlao/event-boun-souang-heua-promo.png'] },
     'progadget-laos': { owner: 'progadget-laos', displayName: 'Pro Gadget Laos', subtitle: 'Orders, products, and delivery support', phone: '+1 202 555 0134', website: 'progadget-laos.example', email: 'support@progadget-laos.example', verified: true, banner: '/assets/progadget-laos/garmin_cirqa.jpeg', imageCount: 1, images: ['/assets/progadget-laos/garmin_cirqa.jpeg'] },
     'ltc-lao-telecom': { owner: 'ltc-lao-telecom', displayName: 'Lao Telecom', subtitle: 'Mobile account and service support', phone: '+1 202 555 0143', website: 'laotelecom.example', email: 'support@laotelecom.example', verified: true, banner: '/assets/ltc-lao-telecom/banner.jpeg', imageCount: 1, images: ['/assets/ltc-lao-telecom/banner.jpeg'] },
+    'vonage-air': { owner: 'vonage-air', displayName: 'Vonage Air', subtitle: 'Flight updates, check-in and rewards', phone: '+1 202 555 0152', website: 'vonageair.example', email: 'care@vonageair.example', verified: true, banner: '/assets/vonage-air/banner.jpg', imageCount: 3, images: ['/assets/vonage-air/welcome-hero.jpg', '/assets/vonage-air/boarding-pass.jpg', '/assets/vonage-air/arrival-welcome.jpg'] },
   } as const
 
   const collectCustomerText = (value: unknown, key = ''): string[] => {
@@ -181,11 +184,11 @@ describe('built-in RCS profile audit', () => {
     return []
   }
 
-  it('audits all eight profiles, contacts, policies, owned assets, and customer-facing identity', () => {
-    expect(BUILT_IN_SCENARIOS).toHaveLength(8)
+  it('audits all nine profiles, contacts, policies, owned assets, and customer-facing identity', () => {
+    expect(BUILT_IN_SCENARIOS).toHaveLength(9)
     expect(new Set(BUILT_IN_SCENARIOS.map((scenario) => scenario.id))).toEqual(new Set(Object.keys(expected)))
 
-    const authoredTriggers = ['SIA START', 'DOMINOS START', 'VBANK START', 'RCS MENU']
+    const authoredTriggers = ['SIA START', 'DOMINOS START', 'VBANK START', 'RCS MENU', 'VONAGE AIR']
     const actualTriggers = BUILT_IN_SCENARIOS.flatMap((scenario) => {
       const parsed = parseFlowSource(scenario.source, 'yaml')
       expect(parsed.success).toBe(true)
@@ -197,7 +200,7 @@ describe('built-in RCS profile audit', () => {
     expect(validateBuiltInRcsTriggers()).toEqual([])
 
     for (const scenario of BUILT_IN_SCENARIOS) {
-      expect(`${scenario.name}\n${scenario.description}`).not.toMatch(/demo|fictional|romain|vonage|localhost/i)
+      expect(`${scenario.name}\n${scenario.description}`).not.toMatch(/demo|fictional|romain|localhost|vonage(?! ?air)/i)
       const parsed = parseFlowSource(scenario.source, 'yaml')
       expect(parsed.success).toBe(true)
       if (!parsed.success) continue
@@ -233,7 +236,7 @@ describe('built-in RCS profile audit', () => {
       }
 
       const customerText = collectCustomerText(flow)
-      expect(customerText.join('\n'), `${scenario.id} contains forbidden customer-facing text`).not.toMatch(/demo|fictional|romain|vonage|localhost/i)
+      expect(customerText.join('\n'), `${scenario.id} contains forbidden customer-facing text`).not.toMatch(/demo|fictional|romain|localhost|vonage(?! ?air)/i)
       for (const text of customerText) {
         for (const email of text.match(/[\w.+-]+@[\w.-]+/g) ?? []) {
           expect(email.slice(email.indexOf('@') + 1)).toMatch(/\.example$/)

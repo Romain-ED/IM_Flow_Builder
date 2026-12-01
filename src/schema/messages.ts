@@ -53,6 +53,12 @@ export const actionSchema = z.discriminatedUnion('type', [
     type: z.literal('open_url'),
     ...actionBase,
     url: z.string(),
+    /**
+     * Omit to show the simulated "Opening link" notice without opening a page.
+     * `external` opens a new browser tab. `in_app` shows the page in a sheet
+     * inside the phone, which many sites block from embedding.
+     */
+    target: z.enum(['external', 'in_app']).optional(),
   }),
   z.object({
     type: z.literal('call'),

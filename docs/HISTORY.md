@@ -897,3 +897,9 @@ limits.
 The VCR Node server is now part of the production deployment. It must continue to serve `GET /_/health`, static assets, and SPA fallback while preserving the isolated Live RCS namespaces: `GET /api/live/diagnostics`, authenticated `/api/live/*`, and `POST /webhooks/vonage/*`.
 
 Live delivery is **off by default**. Never expose or persist Vonage JWTs, webhook secrets, RCS sender IDs, test recipient numbers, or `LIVE_RCS_OPERATOR_TOKEN` in the client/source/scenario/localStorage. The recipient and flow allowlist are server-side. `server/liveDemo.ts` deliberately fails closed for unverified Vonage rich-content payloads; do not replace that guard with guessed card/carousel JSON. Add a reviewed provider mapping plus redacted fixtures only after consulting the authenticated application reference. Keep `docs/LIVE_RCS_DEMO.md`, README, and the in-app changelog current when this operational contract changes.
+
+## `open_url` target (0.37.0)
+- Chose an optional `target` on the existing `open_url` action over a new `open_web_url` type. `open_url` already maps to RCS `openUrlAction` and the WhatsApp link button, so a new type would have no platform basis.
+- The default stays the simulated notice. Changing it would alter the 32 existing `open_url` usages in the built-in scenarios and every shared link that uses them.
+- `in_app` is an iframe with `sandbox` (no `allow-same-origin`) and `referrerPolicy="no-referrer"`. The page cannot read simulator storage. Sites that send `X-Frame-Options` or `frame-ancestors` render blank, and cross-origin frames give no signal, so the sheet shows a footer hint instead of an error. A server-side proxy was rejected because it would act as an open proxy.
+- The scheme check (`src/engine/openUrl.ts`) runs at click time, after interpolation, because templated URLs such as `{{trackUrl}}` cannot be validated at load time.

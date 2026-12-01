@@ -68,3 +68,11 @@ nodes:
               - type: reply
                 label: "Start V Bank experience"
                 startScenarioId: vbank-multifinance-first-repayment
+          - id: vonage-air
+            image: "/assets/vonage-air/banner.jpg"
+            title: "Vonage Air"
+            description: "Check-in, flight changes, bags and Frequent Flyer rewards."
+            actions:
+              - type: reply
+                label: "Start airline journey"
+                startScenarioId: vonage-air
