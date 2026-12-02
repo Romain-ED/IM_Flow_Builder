@@ -19,7 +19,6 @@ class MemoryStore {
 const env = {
   LIVE_RCS_MODE: 'fake',
   LIVE_RCS_TEST_RECIPIENT: '+15551234567',
-  LIVE_RCS_ALLOWED_FLOW_IDS: 'test-live-flow',
 }
 
 const flow = {
@@ -57,7 +56,7 @@ async function startTriggeredSession(service, flowToStart = flow) {
 
 describe('LiveDemoService', () => {
   it('runs a fixed-recipient fake session through an inbound postback and status callback', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
 
     const started = await service.createSession({ flow })
@@ -83,7 +82,7 @@ describe('LiveDemoService', () => {
   })
 
   it('logs a provider rejection with its code and a masked detail, not the session status', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
     const started = await service.createSession({ flow })
     const providerMessageId = service.store.get(started.id).outbound[0].providerMessageId
@@ -100,7 +99,7 @@ describe('LiveDemoService', () => {
   })
 
   it('keeps near-match text in the RCS MENU waiting state and rejects missing triggers', async () => {
-    const config = getLiveDemoConfig({ ...env, LIVE_RCS_ALLOWED_FLOW_IDS: 'rcs-demo-menu' }, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['rcs-demo-menu'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
     const waiting = await service.createSession({ flow: menuFlow })
     expect(waiting.status).toBe('awaiting_trigger')
@@ -132,7 +131,7 @@ describe('LiveDemoService', () => {
     try {
       const store = new FileLiveSessionStore(path)
       expect(store.get('legacy-session').status).toBe('stopped')
-      const service = new LiveDemoService(getLiveDemoConfig(env, process.cwd()), store, new FakeRcsGateway())
+      const service = new LiveDemoService(getLiveDemoConfig(env, process.cwd(), ['test-live-flow']), store, new FakeRcsGateway())
       const started = await service.createSession({ flow })
       expect(started.status).toBe('awaiting_reply')
       expect(started.timeline).toHaveLength(1)
@@ -150,7 +149,7 @@ describe('LiveDemoService', () => {
       LIVE_RCS_VONAGE_APPLICATION_ID: 'application-123',
       LIVE_RCS_VONAGE_SIGNATURE_SECRET: 'signature-secret',
       LIVE_RCS_VONAGE_JWT: 'short-lived-token',
-    }, process.cwd())
+    }, process.cwd(), ['test-live-flow'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
     const waiting = await service.createSession({ flow, recipient: ' +1 555-123-4567 ' })
     expect(waiting.status).toBe('awaiting_reply')
@@ -169,14 +168,14 @@ describe('LiveDemoService', () => {
   })
 
   it('rejects a destination outside the configured test recipient', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
 
     await expect(service.createSession({ flow, recipient: '+15559876543' })).rejects.toThrow('not authorized')
   })
 
   it('routes a menu carousel postback into the selected target flow using its metadata allowlist id', async () => {
-    const config = getLiveDemoConfig({ ...env, LIVE_RCS_ALLOWED_FLOW_IDS: 'rcs-demo-menu,singapore-airlines-boarding-pass' }, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['rcs-demo-menu', 'singapore-airlines-boarding-pass'])
     const targetFlow = {
       metadata: { id: 'singapore-airlines-boarding-pass', channel: 'rcs', trigger: 'SIA START' },
       variables: { selected: false },
@@ -210,7 +209,7 @@ describe('LiveDemoService', () => {
   })
 
   it('routes carousel-card reply postbacks and applies their state', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const carouselFlow = {
       ...flow,
       nodes: [
@@ -242,7 +241,7 @@ describe('LiveDemoService', () => {
   })
 
   it('deduplicates retried inbound callbacks without advancing twice', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
     await startTriggeredSession(service)
 
@@ -253,7 +252,7 @@ describe('LiveDemoService', () => {
   })
 
   it('clears the previous conversation projection when restarting a non-menu flow', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
     const started = await startTriggeredSession(service)
     await service.handleInbound({ message_uuid: 'restart-reply', reply: { id: 'welcome:m:1:reply:0' } })
@@ -266,7 +265,7 @@ describe('LiveDemoService', () => {
   })
 
   it('restarts the RCS MENU flow in its phone-trigger waiting state', async () => {
-    const config = getLiveDemoConfig({ ...env, LIVE_RCS_ALLOWED_FLOW_IDS: 'rcs-demo-menu' }, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['rcs-demo-menu'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
     const started = await startTriggeredSession(service, menuFlow)
 
@@ -276,7 +275,7 @@ describe('LiveDemoService', () => {
     expect(restarted.timeline).toHaveLength(0)
   })
   it('routes free text through the active input and global trigger rules', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const inputFlow = {
       ...flow,
       metadata: { ...flow.metadata, livePublicVariables: ['chosen', 'code'] },
@@ -300,7 +299,7 @@ describe('LiveDemoService', () => {
   })
 
   it('does not expose secrets through public diagnostics and accepts unsigned fake-mode callbacks', () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const diagnostics = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway()).diagnostics()
     const rawBody = Buffer.from(JSON.stringify({ message_uuid: 'message' }))
 
@@ -315,13 +314,12 @@ describe('ephemeral Live RCS demo storage', () => {
     const config = getLiveDemoConfig({
       LIVE_RCS_MODE: 'vonage',
       LIVE_RCS_TEST_RECIPIENT: '+15551234567',
-      LIVE_RCS_ALLOWED_FLOW_IDS: 'test-live-flow',
       LIVE_RCS_RCS_AGENT_ID: 'agent-123',
       LIVE_RCS_VONAGE_APPLICATION_ID: 'application-123',
       LIVE_RCS_VONAGE_SIGNATURE_SECRET: 'signature-secret',
       LIVE_RCS_VONAGE_JWT: 'short-lived-token',
       LIVE_RCS_DEMO_EPHEMERAL_STORAGE: 'true',
-    }, process.cwd())
+    }, process.cwd(), ['test-live-flow'])
 
     expect(config.configured).toBe(true)
     expect(config.storageDurable).toBe(false)
@@ -333,12 +331,11 @@ describe('ephemeral Live RCS demo storage', () => {
     const config = getLiveDemoConfig({
       LIVE_RCS_MODE: 'vonage',
       LIVE_RCS_TEST_RECIPIENT: '+15551234567',
-      LIVE_RCS_ALLOWED_FLOW_IDS: 'test-live-flow',
       LIVE_RCS_RCS_AGENT_ID: 'agent-123',
       LIVE_RCS_VONAGE_APPLICATION_ID: 'application-123',
       LIVE_RCS_VONAGE_SIGNATURE_SECRET: 'signature-secret',
       LIVE_RCS_VONAGE_JWT: 'short-lived-token',
-    }, process.cwd())
+    }, process.cwd(), ['test-live-flow'])
 
     expect(config.configured).toBe(false)
     expect(config.errors.join('\n')).toContain('LIVE_RCS_STORAGE_DURABLE=true or LIVE_RCS_DEMO_EPHEMERAL_STORAGE=true')
@@ -365,7 +362,6 @@ describe('always-on flow auto-start', () => {
   const vonageEnv = {
     LIVE_RCS_MODE: 'vonage',
     LIVE_RCS_TEST_RECIPIENT: '+15551234567',
-    LIVE_RCS_ALLOWED_FLOW_IDS: 'test-live-flow',
     LIVE_RCS_DEMO_EPHEMERAL_STORAGE: 'true',
     LIVE_RCS_RCS_AGENT_ID: 'agent-123',
     LIVE_RCS_VONAGE_APPLICATION_ID: 'app-123',
@@ -375,7 +371,7 @@ describe('always-on flow auto-start', () => {
   }
 
   function makeVonageService() {
-    const config = getLiveDemoConfig(vonageEnv, process.cwd())
+    const config = getLiveDemoConfig(vonageEnv, process.cwd(), ['test-live-flow'])
     const sessions = []
     const store = {
       list: () => sessions,
@@ -477,7 +473,7 @@ describe('always-on flow auto-start', () => {
   })
 
   it('does not auto-start when LIVE_RCS_ALWAYS_ON_FLOW_PATH is not configured', async () => {
-    const config = getLiveDemoConfig(env, process.cwd())
+    const config = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
     await expect(
       service.handleInbound({ message_uuid: 'no-config', text: 'RCS MENU', from: '+15559990001' }),
@@ -486,8 +482,8 @@ describe('always-on flow auto-start', () => {
   })
 
   it('exposes alwaysOnFlow status in public diagnostics', () => {
-    const configWithPath = getLiveDemoConfig({ ...env, LIVE_RCS_ALWAYS_ON_FLOW_PATH: '/some/path.json' }, process.cwd())
-    const configWithout = getLiveDemoConfig(env, process.cwd())
+    const configWithPath = getLiveDemoConfig({ ...env, LIVE_RCS_ALWAYS_ON_FLOW_PATH: '/some/path.json' }, process.cwd(), ['test-live-flow'])
+    const configWithout = getLiveDemoConfig(env, process.cwd(), ['test-live-flow'])
     const withPath = new LiveDemoService(configWithPath, new MemoryStore(), new FakeRcsGateway())
     withPath._alwaysOnFlowCache = { flow: menuFlow, catalog: undefined }
     expect(withPath.diagnostics().alwaysOnFlow).toBe('configured')
@@ -495,7 +491,7 @@ describe('always-on flow auto-start', () => {
   })
 
   it('does not block createSession for the configured recipient when an always-on session is active for a different sender', async () => {
-    const config = getLiveDemoConfig({ ...vonageEnv, LIVE_RCS_ALLOWED_FLOW_IDS: 'rcs-demo-menu' }, process.cwd())
+    const config = getLiveDemoConfig(vonageEnv, process.cwd(), ['rcs-demo-menu'])
     const sessions = []
     const store = {
       list: () => sessions,
@@ -513,5 +509,34 @@ describe('always-on flow auto-start', () => {
       recipient: vonageEnv.LIVE_RCS_TEST_RECIPIENT,
     })).resolves.toBeDefined()
     expect(service.store.list()).toHaveLength(2)
+  })
+})
+describe('built-in RCS flows only', () => {
+  const builtInFlow = {
+    metadata: { id: 'vonage-air', channel: 'rcs', trigger: 'VONAGE AIR' },
+    start: 'welcome',
+    nodes: [{ id: 'welcome', messages: [{ type: 'text', text: 'Hello' }] }],
+  }
+
+  it('runs a built-in RCS flow and rejects any other flow id', async () => {
+    const config = getLiveDemoConfig(env, process.cwd(), ['vonage-air'])
+    const service = new LiveDemoService(config, new MemoryStore(), new FakeRcsGateway())
+
+    await expect(service.createSession({ flow: builtInFlow })).resolves.toBeDefined()
+    await expect(service.createSession({ flow: { ...builtInFlow, metadata: { ...builtInFlow.metadata, id: 'custom-uploaded-flow' } } }))
+      .rejects.toThrow('This flow is not allowlisted for Live RCS.')
+  })
+
+  it('ignores LIVE_RCS_ALLOWED_FLOW_IDS, so the env cannot add flows', () => {
+    const config = getLiveDemoConfig({ ...env, LIVE_RCS_ALLOWED_FLOW_IDS: 'custom-uploaded-flow' }, process.cwd(), ['vonage-air'])
+
+    expect(config.allowedFlowIds).toEqual(['vonage-air'])
+  })
+
+  it('is not configured when no built-in flows are loaded', () => {
+    const config = getLiveDemoConfig(env, process.cwd(), [])
+
+    expect(config.configured).toBe(false)
+    expect(config.errors).toContain('No built-in RCS flows are loaded. Run npm run build to generate server/generated/always-on-rcs-menu.json.')
   })
 })

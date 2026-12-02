@@ -6,13 +6,12 @@ import { toVonageRcsMessage, verifyVonageSignedWebhook } from './vonageRcs.js'
 const config = getLiveDemoConfig({
   LIVE_RCS_MODE: 'vonage',
   LIVE_RCS_TEST_RECIPIENT: '+6597502284',
-  LIVE_RCS_ALLOWED_FLOW_IDS: 'singapore-airlines-boarding-pass',
   LIVE_RCS_RCS_AGENT_ID: 'agent-123',
   LIVE_RCS_VONAGE_APPLICATION_ID: 'application-123',
   LIVE_RCS_VONAGE_SIGNATURE_SECRET: 'signature-secret',
   LIVE_RCS_VONAGE_JWT: 'outbound-bearer-token',
   LIVE_RCS_STORAGE_DURABLE: 'true',
-}, process.cwd())
+}, process.cwd(), ['singapore-airlines-boarding-pass'])
 
 function signedWebhook(rawBody, overrides = {}) {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url')

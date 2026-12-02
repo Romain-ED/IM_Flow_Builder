@@ -16,16 +16,17 @@ function enabled(value: unknown): boolean {
   return value === 'true' || value === '1'
 }
 
-export function getLiveDemoConfig(env: Env = process.env, projectRoot = process.cwd()): LiveDemoConfig {
+/** `bundledFlowIds` are the built-in RCS flow ids from the build-generated file. They are the only flows Live RCS runs; env cannot add to them. */
+export function getLiveDemoConfig(env: Env = process.env, projectRoot = process.cwd(), bundledFlowIds: string[] = []): LiveDemoConfig {
   const requestedMode = env.LIVE_RCS_MODE
   const mode: LiveMode = requestedMode === 'fake' || requestedMode === 'vonage' ? requestedMode : 'disabled'
-  const allowedFlowIds = (env.LIVE_RCS_ALLOWED_FLOW_IDS ?? '').split(',').map((value) => value.trim()).filter(Boolean)
+  const allowedFlowIds = bundledFlowIds
   const storageDurable = enabled(env.LIVE_RCS_STORAGE_DURABLE)
   const demoEphemeralStorage = enabled(env.LIVE_RCS_DEMO_EPHEMERAL_STORAGE)
   const configuredRecipient = validRecipient(env.LIVE_RCS_TEST_RECIPIENT)
   const errors: string[] = []
   if (mode !== 'disabled' && !configuredRecipient) errors.push('LIVE_RCS_TEST_RECIPIENT must be a 7 to 15 digit phone number.')
-  if (mode !== 'disabled' && allowedFlowIds.length === 0) errors.push('LIVE_RCS_ALLOWED_FLOW_IDS is required.')
+  if (mode !== 'disabled' && allowedFlowIds.length === 0) errors.push('No built-in RCS flows are loaded. Run npm run build to generate server/generated/always-on-rcs-menu.json.')
   if (mode === 'vonage') {
     if (!env.LIVE_RCS_RCS_AGENT_ID) errors.push('LIVE_RCS_RCS_AGENT_ID is required for Vonage mode.')
     if (!env.LIVE_RCS_VONAGE_APPLICATION_ID) errors.push('LIVE_RCS_VONAGE_APPLICATION_ID is required for Vonage mode.')

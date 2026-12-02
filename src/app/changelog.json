@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.37.2",
+    "date": "2026-12-01",
+    "changes": [
+      "Fix: Live RCS runs only the built-in RCS flows (the RCS MENU and the RCS scenarios). LIVE_RCS_ALLOWED_FLOW_IDS is no longer read, and a custom always-on flow file must use built-in flow ids. Live start errors for a flow that is not allowlisted or a number that is not authorized now name the input to fix, instead of a generic message."
+    ]
+  },
+  {
     "version": "0.37.1",
     "date": "2026-12-01",
     "changes": [

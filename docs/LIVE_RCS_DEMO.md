@@ -20,11 +20,10 @@ Set these as encrypted VCR environment variables. Never add them to `.env`, the 
 |---|---:|---|
 | `LIVE_RCS_MODE` | Yes to enable | `fake` for local/development exercise; `vonage` for provider delivery; omit or use `disabled` otherwise. |
 | `LIVE_RCS_TEST_RECIPIENT` | Enabled modes | The sole normalized E.164 destination permitted for Live RCS sessions. It must be pre-registered as a testing user in the RCS agent. |
-| `LIVE_RCS_ALLOWED_FLOW_IDS` | Enabled modes | Comma-separated RCS `metadata.id` values allowed to create sessions, e.g. `singapore-airlines-boarding-pass`. |
 | `LIVE_RCS_STORE_PATH` | Recommended | Path to a **VCR durable volume** JSON store. Default is a local file for development only. |
 | `LIVE_RCS_STORAGE_DURABLE` | Vonage production | Set to `true` only after `LIVE_RCS_STORE_PATH` is backed by a shared durable store. |
 | `LIVE_RCS_DEMO_EPHEMERAL_STORAGE` | Vonage demo alternative | Set to `true` only for one controlled single-instance Developer Mode demo; all active sessions are lost if VCR restarts or redeploys. Never set this alongside a production/multi-presenter deployment. |
-| `LIVE_RCS_ALWAYS_ON_FLOW_PATH` | Optional | JSON file (`{ flow, catalog? }`) for always-on phone-triggered menu starts. On VCR it defaults to `server/generated/always-on-rcs-menu.json`, which `npm run build` generates from the built-in RCS MENU and RCS scenarios, so no secret is needed. The generated file's flow ids are trusted automatically; a custom file's flow ids must be in `LIVE_RCS_ALLOWED_FLOW_IDS`. `GET /api/live/diagnostics` shows `alwaysOnFlow: configured` or the load error. Sending `RCS MENU` again restarts the menu and stops that sender's previous session. Any sender who texts the exact `RCS MENU` message to the bound RCS number gets their own session, with no presenter action required. |
+| `LIVE_RCS_ALWAYS_ON_FLOW_PATH` | Optional | JSON file (`{ flow, catalog? }`) for always-on phone-triggered menu starts. On VCR it defaults to `server/generated/always-on-rcs-menu.json`, which `npm run build` generates from the built-in RCS MENU and RCS scenarios, so no secret is needed. The generated file's flow ids are trusted automatically; a custom file's flow ids must also be built-in RCS flow ids. `GET /api/live/diagnostics` shows `alwaysOnFlow: configured` or the load error. Sending `RCS MENU` again restarts the menu and stops that sender's previous session. Any sender who texts the exact `RCS MENU` message to the bound RCS number gets their own session, with no presenter action required. |
 | `LIVE_RCS_PUBLIC_BASE_URL` | Optional | Public origin used to resolve root-relative media (`/assets/...`) in always-on sessions. Defaults to `VCR_INSTANCE_PUBLIC_URL`. |
 | `LIVE_RCS_VONAGE_APPLICATION_ID` | Vonage | Application ID linked to the RCS agent; used for outbound JWT generation and signed-webhook claim validation. |
 | `LIVE_RCS_VONAGE_JWT` | Vonage, optional | Explicit short-lived application JWT. Prefer `LIVE_RCS_VONAGE_PRIVATE_KEY` instead. |
@@ -40,7 +39,7 @@ Use this only on a local machine or a protected VCR environment. It exercises th
 ```bash
 export LIVE_RCS_MODE=fake
 export LIVE_RCS_TEST_RECIPIENT='+15551234567'
-export LIVE_RCS_ALLOWED_FLOW_IDS='singapore-airlines-boarding-pass'
+# Run `npm run build` first. Live RCS reads its flows from the built-in RCS flows it generates.
 npm start
 ```
 
@@ -90,9 +89,9 @@ Before setting `LIVE_RCS_MODE=vonage`:
    - `POST https://<vcr-domain>/webhooks/vonage/status`
 4. Messages callbacks use a signed HS256 JWT in the `Authorization: Bearer` header. The server validates its issuer, application ID, issue time, replay ID, and raw-body `payload_hash` with `LIVE_RCS_VONAGE_SIGNATURE_SECRET`; do not configure a custom `X-Vonage-Signature` HMAC header.
 5. For production, attach `LIVE_RCS_STORE_PATH` to durable VCR storage and set `LIVE_RCS_STORAGE_DURABLE=true`. For one controlled Developer Mode demo only, set `LIVE_RCS_DEMO_EPHEMERAL_STORAGE=true` instead; any restart, redeploy, or instance replacement loses active sessions and prevents the phone from continuing that flow.
-6. Allowlist only tested flow IDs and rotate any explicit `LIVE_RCS_VONAGE_JWT` after demos.
+6. Test every built-in RCS flow before a demo, because each one can run live. Rotate any explicit `LIVE_RCS_VONAGE_JWT` after demos.
 
-The public readiness endpoint is `GET /api/live/diagnostics`. It deliberately returns only mode, masked recipient, allowlisted IDs, storage readiness, and missing-configuration messages — never tokens, JWTs, or secrets.
+The public readiness endpoint is `GET /api/live/diagnostics`. It deliberately returns only mode, masked recipient, built-in flow IDs allowed live, storage readiness, and missing-configuration messages — never tokens, JWTs, or secrets.
 
 ## Current provider boundary
 

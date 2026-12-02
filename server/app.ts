@@ -107,6 +107,13 @@ function errorEnvelope(code: string, message: string) {
   return { error: { code, message } }
 }
 
+/** Live RCS request problems the presenter can fix (wrong flow or number). Their text names no secret or internal detail, so the UI shows it. */
+const SHOWN_LIVE_REQUEST_MESSAGES = new Set([
+  'This flow is not allowlisted for Live RCS.',
+  'Destination phone number must be 7 to 15 digits, optionally prefixed with +.',
+  'Destination phone number is not authorized for Live RCS.',
+])
+
 function apiError(response: ServerResponse, error: unknown) {
   const rawMessage = error instanceof Error ? error.message : 'Unexpected server error.'
   const code = rawMessage.includes('not configured') ? 'LIVE_NOT_CONFIGURED'
@@ -124,7 +131,8 @@ function apiError(response: ServerResponse, error: unknown) {
     DELIVERY_FAILED: 'Live message delivery failed.',
   }
   const liveSnapshot = (error as { liveSnapshot?: { id?: string } } | null)?.liveSnapshot
-  const body = { ...errorEnvelope(code, messages[code] ?? messages.LIVE_INVALID_REQUEST ?? ''), ...(liveSnapshot ? { id: liveSnapshot.id, liveSnapshot } : {}) }
+  const message = code === 'LIVE_INVALID_REQUEST' && SHOWN_LIVE_REQUEST_MESSAGES.has(rawMessage) ? rawMessage : messages[code] ?? messages.LIVE_INVALID_REQUEST ?? ''
+  const body = { ...errorEnvelope(code, message), ...(liveSnapshot ? { id: liveSnapshot.id, liveSnapshot } : {}) }
   sendJson(response, status, body)
 }
 
@@ -263,7 +271,7 @@ function withBundledAlwaysOnFlow(env: Env): Env {
   if (env.LIVE_RCS_ALWAYS_ON_FLOW_PATH || !isVcrRuntime(env) || !existsSync(bundledAlwaysOnFlowPath)) return env
   return { ...env, LIVE_RCS_ALWAYS_ON_FLOW_PATH: bundledAlwaysOnFlowPath }
 }
-/** Flow ids in the build-generated always-on file; they need no entry in LIVE_RCS_ALLOWED_FLOW_IDS. */
+/** Built-in RCS flow ids (the RCS MENU and every RCS scenario) from the build-generated always-on file. Live RCS runs only these. */
 function bundledFlowIds(): string[] {
   try {
     const { flow, catalog } = JSON.parse(readFileSync(bundledAlwaysOnFlowPath, 'utf8'))
@@ -282,8 +290,9 @@ export interface CreateAppOptions {
 }
 
 export function createApp({ env = process.env, liveDemo, shareLinks = createShareLinks({ env }), contactNames: providedContactNames, oidcProvider }: CreateAppOptions = {}) {
-  const config = liveDemo?.config ?? getLiveDemoConfig(withBundledAlwaysOnFlow(env), projectRoot)
-  if (!liveDemo && config.alwaysOnFlowPath === bundledAlwaysOnFlowPath) config.trustedAlwaysOnFlowIds = bundledFlowIds()
+  const builtInFlowIds = bundledFlowIds()
+  const config = liveDemo?.config ?? getLiveDemoConfig(withBundledAlwaysOnFlow(env), projectRoot, builtInFlowIds)
+  if (!liveDemo && config.alwaysOnFlowPath === bundledAlwaysOnFlowPath) config.trustedAlwaysOnFlowIds = builtInFlowIds
   const service = liveDemo ?? new LiveDemoService(config)
   const contactNames = providedContactNames ?? resolveContactNames(env, config.storagePath)
   const auth = createAuth(env, oidcProvider)

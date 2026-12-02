@@ -1,6 +1,6 @@
 # Business Messaging Flow Simulator
 
-An interactive simulator and **opt-in Live RCS demo** platform for conversational business messaging journeys on RCS Business Messaging and WhatsApp Business. Load a flow written in JSON or YAML and immediately walk through it in a realistic phone-shaped chat UI, then—when the VCR server is explicitly configured—run a strict, allowlisted RCS flow against one real test phone.
+An interactive simulator and **opt-in Live RCS demo** platform for conversational business messaging journeys on RCS Business Messaging and WhatsApp Business. Load a flow written in JSON or YAML and immediately walk through it in a realistic phone-shaped chat UI, then—when the VCR server is explicitly configured—run a strict, built-in RCS flow against one real test phone.
 
 It defaults to a **local simulator** for demos, customer workshops, sales engineering, solution-architecture walkthroughs, and conversational UX design. Live RCS is disabled by default and uses server-only configuration, a fixed test recipient, strict transport preflight, and authenticated webhooks—see [Live RCS demo operations](docs/LIVE_RCS_DEMO.md).
 
