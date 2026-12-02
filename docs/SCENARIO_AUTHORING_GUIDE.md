@@ -213,6 +213,7 @@ A `reply` action may use `startScenarioId` instead of `next` to start a register
 The built-in RCS Demo Menu uses this action to route its authored cards. Custom scenarios are saved in browser `localStorage`, so they cannot safely populate that authored YAML menu; adding a custom scenario requires selecting it through the normal scenario controls instead.
 
 `open_url` takes an optional `target`. Omit it to show the simulated "Opening link" notice, and no page opens. `target: external` opens the link in a new browser tab. `target: in_app` shows the page in a sheet inside the phone, with an "Open in browser" button. Many sites refuse to load inside a frame, so the sheet can stay blank for them. Only `http` and `https` links open. Other schemes show a "Link blocked" toast. The URL is checked after `{{variable}}` substitution. On Live RCS, the link goes to a real phone, which opens it itself, so `target` affects only the simulator.
+Internals of the `target` behavior, with file paths and gotchas, are in [OPEN_URL.md](OPEN_URL.md).
 `location`/`calendar`/`custom` action types also exist but have no real
 WhatsApp/RCS button-type equivalent — prefer `reply`/`open_url`/`call`.
 

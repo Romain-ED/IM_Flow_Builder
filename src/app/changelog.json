@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.37.1",
+    "date": "2026-12-01",
+    "changes": [
+      "Docs: docs/OPEN_URL.md is a technical manual for the open_url target. It covers how a tap runs, the files involved, gotchas, and how to extend the behavior. The authoring guide links to it."
+    ]
+  },
+  {
     "version": "0.37.0",
     "date": "2026-12-01",
     "changes": [
