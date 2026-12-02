@@ -14,6 +14,8 @@ export const flowMetadataSchema = z.object({
   tags: z.array(z.string()).optional(),
   /** Variable keys explicitly safe to include in the presenter live snapshot. */
   livePublicVariables: z.array(z.string()).optional(),
+  /** Presenter-only bullets shown in the simulator. Never sent to the phone or to Vonage. */
+  notes: z.array(z.string().min(1).max(300)).max(20).optional(),
 })
 export type FlowMetadata = z.infer<typeof flowMetadataSchema>
 

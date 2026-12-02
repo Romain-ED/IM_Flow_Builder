@@ -14,6 +14,13 @@ metadata:
   channel: rcs
   trigger: "VONAGE AIR"
   tags: [airline, travel, check-in, disruption, baggage, loyalty]
+  notes:
+    - "Entry: send VONAGE AIR as the whole message. The RCS MENU card starts the same flow."
+    - "Shortcuts work once the flow has started: boarding, delay, delayed, baggage, points, menu, help."
+    - "delay gives a 45-minute delay with a 08:25 departure. delayed gives 135 minutes with a 10:20 departure, which shows the meal voucher and hotel offer."
+    - "Seat picks (14A, 14C, 15A) set the seat and its fee. Check-in then shows the boarding pass."
+    - "Partner offers stop with 'Stop these offers'. The Frequent Flyer card offer is hidden after that."
+    - "Every action is reply or open_url, so the flow runs over Live RCS. Photos are JPEG and the logo is PNG."
 
 brand:
   name: "Vonage Air"

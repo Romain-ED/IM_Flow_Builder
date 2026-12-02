@@ -7,6 +7,7 @@ import { buildShareUrl, copyToClipboard } from '../../utils/shareLink'
 import { sectionAccents } from '../../utils/accents'
 import { SectionHeading } from '../common/SectionHeading'
 import { darkField, darkFocusRing, darkSurface, darkTints } from '../../utils/darkChrome'
+import { ScenarioNotes } from './ScenarioNotes'
 
 export function ScenarioControls({ onOpenEditor }: { onOpenEditor: () => void }) {
   const flow = useSimulatorStore((s) => s.flow)
@@ -14,6 +15,8 @@ export function ScenarioControls({ onOpenEditor }: { onOpenEditor: () => void })
   const flowSource = useSimulatorStore((s) => s.flowSource)
   const showToast = useSimulatorStore((s) => s.showToast)
   const phonePlatform = useSimulatorStore((s) => s.phonePlatform)
+  const notesOpen = useSimulatorStore((s) => s.scenarioNotesOpen)
+  const toggleScenarioNotes = useSimulatorStore((s) => s.toggleScenarioNotes)
   const [linkCopied, setLinkCopied] = useState(false)
   // Built-in scenario registry ids are independent of each YAML's own
   // metadata.id, so match the dropdown selection by source content instead.
@@ -90,6 +93,9 @@ export function ScenarioControls({ onOpenEditor }: { onOpenEditor: () => void })
           {linkCopied ? <Check size={13} /> : <Link2 size={13} />}
           {linkCopied ? 'Link copied' : 'Copy share link'}
         </button>
+      </div>
+      <div className="mt-1">
+        <ScenarioNotes notes={flow?.metadata.notes} open={notesOpen} onToggle={toggleScenarioNotes} tone="dark" />
       </div>
     </div>
   )

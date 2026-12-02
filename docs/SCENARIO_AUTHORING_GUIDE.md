@@ -118,6 +118,21 @@ To accept a typed comment without analysing or storing it (e.g. a final
 node. While that node is current, any typed text sends as a bubble and moves
 to that node — taking priority over `triggers`. Keep the chips as quick options.
 
+## Presenter notes (`metadata.notes`)
+
+Add `notes` under `metadata` to show short presenter bullets in the simulator's Scenario panel and in share-link views. The panel starts collapsed.
+
+```yaml
+metadata:
+  notes:
+    - "Entry: send VONAGE AIR as the whole message."
+    - "Shortcut keywords work once the flow has started."
+```
+
+- Up to 20 bullets, each plain text of up to 300 characters.
+- Notes never reach the phone or Live RCS. The customer-text audit skips them, so they can name triggers and branches freely.
+- Use them for things the presenter needs: entry triggers, shortcut keywords, branches, and known limits.
+
 ## Node fields
 
 | Field | Meaning |

@@ -37,6 +37,7 @@ export function persistPrefs(state: SimulatorState) {
     fastMode: state.fastMode,
     presenterMode: state.presenterMode,
     debugWarningsEnabled: state.debugWarningsEnabled,
+    notesOpen: state.scenarioNotesOpen,
   })
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useSimulatorStore } from './store/simulatorStore'
+import { SharedScenarioNotes } from './components/controls/ScenarioNotes'
 import { BUILT_IN_SCENARIOS } from './scenarios'
 import type { AppPage } from './app/pages'
 import { AppHeader } from './components/layout/AppHeader'
@@ -70,6 +71,9 @@ function App() {
   // channel/debug controls, not even Presenter Mode's toggle-back button
   // (checked first, so it wins over presenterMode if both were somehow
   // true — restriction is mandatory here, not a togglable view).
+  // One read-only exception: the scenario notes panel (SharedScenarioNotes)
+  // keeps its open state in memory only, so the shared view still writes
+  // nothing to storage.
   if (sharedLinkMode) {
     if (sharedLinkError || !flowLoaded) {
       return (
@@ -93,6 +97,7 @@ function App() {
           </PhoneFrame>
         </div>
         <SharedLinkFloatingControls />
+        <SharedScenarioNotes />
       </div>
     )
   }

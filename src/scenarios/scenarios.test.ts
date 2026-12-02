@@ -175,6 +175,8 @@ describe('built-in RCS profile audit', () => {
   } as const
 
   const collectCustomerText = (value: unknown, key = ''): string[] => {
+    // metadata.notes are presenter-only bullets, not text a customer sees.
+    if (key === 'notes') return []
     if (typeof value === 'string') {
       if (key === 'id' || key === 'startScenarioId' || key === 'image' || key === 'imageUrls' || value.startsWith('/assets/')) return []
       return [value]

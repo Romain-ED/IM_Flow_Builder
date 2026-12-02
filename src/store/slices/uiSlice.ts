@@ -4,7 +4,7 @@ import type { SimulatorState } from '../storeTypes'
 import type { StoreContext } from '../storeContext'
 import { persistPrefs } from '../storeHelpers'
 
-export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'openListSheet' | 'closeListSheet' | 'openBoardingPassPreview' | 'closeBoardingPassPreview' | 'closeExternalActionModal' | 'closeWebSheet' | 'showToast' | 'dismissToast' | 'togglePause' | 'toggleFastMode' | 'togglePresenterMode' | 'toggleDebugPanel' | 'toggleRcsMessagesPanel' | 'toggleDebugWarnings' | 'setChannel' | 'setPhonePlatform' | 'setStartNodeOverride'>> => (set) => {
+export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'openListSheet' | 'closeListSheet' | 'openBoardingPassPreview' | 'closeBoardingPassPreview' | 'closeExternalActionModal' | 'closeWebSheet' | 'showToast' | 'dismissToast' | 'togglePause' | 'toggleFastMode' | 'toggleScenarioNotes' | 'togglePresenterMode' | 'toggleDebugPanel' | 'toggleRcsMessagesPanel' | 'toggleDebugWarnings' | 'setChannel' | 'setPhonePlatform' | 'setStartNodeOverride'>> => (set) => {
   const { isLocked } = ctx
   return {
     openListSheet: (message) => set({ activeListSheet: message }),
@@ -28,6 +28,13 @@ export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [
       set((s) => {
         if (isLocked()) return s
         const next = { presenterMode: !s.presenterMode }
+        persistPrefs({ ...s, ...next })
+        return next
+      }),
+    toggleScenarioNotes: () =>
+      set((s) => {
+        if (isLocked()) return s
+        const next = { scenarioNotesOpen: !s.scenarioNotesOpen }
         persistPrefs({ ...s, ...next })
         return next
       }),

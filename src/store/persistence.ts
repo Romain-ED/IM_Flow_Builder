@@ -14,6 +14,8 @@ export interface StoredPreferences {
   presenterMode: boolean
   debugWarningsEnabled: boolean
   phonePlatform: PhonePlatform
+  /** Whether the sidebar's scenario notes panel is expanded. Optional so older saved preferences still load. */
+  notesOpen?: boolean
 }
 
 export interface StoredScenario {

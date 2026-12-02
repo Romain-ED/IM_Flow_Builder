@@ -35,6 +35,7 @@ export const useSimulatorStore = create<SimulatorState>((set, get, api) => {
     phonePlatform: DEFAULT_PHONE_PLATFORM,
     fastMode: false,
     presenterMode: false,
+    scenarioNotesOpen: false,
     sharedLinkMode: startedFromShareLink,
     sharedLinkError: null,
     debugPanelOpen: false,

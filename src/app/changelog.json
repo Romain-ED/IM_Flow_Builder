@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.38.0",
+    "date": "2026-12-01",
+    "changes": [
+      "Enhancement: scenario notes. A scenario can list presenter bullets under metadata.notes. The sidebar's Scenario panel shows them in a collapsible section, remembered per browser. Share-link viewers get a read-only panel in the top-left corner. Notes never reach the phone or Live RCS. Vonage Air lists its entry trigger, shortcut keywords, and branches.",
+      "Fix: the customer-text audit skips metadata.notes, so presenter notes can name triggers and branches without failing the check."
+    ]
+  },
+  {
     "version": "0.37.2",
     "date": "2026-12-01",
     "changes": [

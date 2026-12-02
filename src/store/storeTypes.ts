@@ -31,6 +31,8 @@ export interface SimulatorState {
   phonePlatform: PhonePlatform
   fastMode: boolean
   presenterMode: boolean
+  /** Whether the sidebar's scenario notes panel is expanded. Persisted as a preference. */
+  scenarioNotesOpen: boolean
   /**
    * True for the rest of this session once a scenario was loaded from a
    * shared link's URL hash (see `initialize()`/`readSharedSource`). Gates
@@ -135,6 +137,7 @@ export interface SimulatorState {
 
   togglePause: () => void
   toggleFastMode: () => void
+  toggleScenarioNotes: () => void
   togglePresenterMode: () => void
   toggleDebugPanel: () => void
   toggleRcsMessagesPanel: () => void

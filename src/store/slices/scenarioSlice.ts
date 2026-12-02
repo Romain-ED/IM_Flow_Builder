@@ -57,6 +57,7 @@ export const createScenarioSlice = (ctx: StoreContext): StateCreator<SimulatorSt
           phonePlatform: persistedPhonePlatform.success ? persistedPhonePlatform.data : s.phonePlatform,
           fastMode: prefs.fastMode ?? s.fastMode,
           presenterMode: prefs.presenterMode ?? s.presenterMode,
+          scenarioNotesOpen: prefs.notesOpen ?? s.scenarioNotesOpen,
           debugWarningsEnabled: prefs.debugWarningsEnabled ?? s.debugWarningsEnabled,
         }))
       }
