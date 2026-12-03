@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.39.1",
+    "date": "2026-12-03",
+    "changes": [
+      "Fix: the simulator's link notice offers a real 'Download file' button for files this app serves under /assets/, such as the Vonage Air boarding pass. Other links stay simulated, and Live RCS is unchanged."
+    ]
+  },
+  {
     "version": "0.39.0",
     "date": "2026-12-03",
     "changes": [

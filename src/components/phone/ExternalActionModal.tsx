@@ -1,4 +1,4 @@
-import { X, ExternalLink, Phone, MapPin, Calendar, Sparkles } from 'lucide-react'
+import { X, ExternalLink, Phone, MapPin, Calendar, Sparkles, Download } from 'lucide-react'
 import { useSimulatorStore } from '../../store/simulatorStore'
 import type { Action } from '../../schema/messages'
 
@@ -38,12 +38,26 @@ const CONTENT: Record<
   display_only: (action) => ({ icon: Sparkles, title: 'Display-only action', body: action.label }),
 }
 
+/**
+ * A root-relative link under /assets/ is a file this app serves itself, so the
+ * simulator can really open or save it. Every other link stays simulated.
+ */
+function appFileUrl(action: Action): string | null {
+  if (action.type !== 'open_url') return null
+  return action.url.startsWith('/assets/') && !action.url.startsWith('//') ? action.url : null
+}
+
+function fileNameOf(url: string): string {
+  return url.split('?')[0].split('/').pop() || 'download'
+}
+
 export function ExternalActionModal() {
   const action = useSimulatorStore((s) => s.externalActionModal)
   const close = useSimulatorStore((s) => s.closeExternalActionModal)
 
   if (!action) return null
   const { icon: Icon, title, body } = CONTENT[action.type](action)
+  const fileUrl = appFileUrl(action)
 
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center p-6">
@@ -60,9 +74,24 @@ export function ExternalActionModal() {
         <div className="mx-auto h-11 w-11 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center mb-3">
           <Icon size={20} />
         </div>
-        <h4 className="text-[14px] font-semibold text-slate-900 m-0">{title}</h4>
+        <h4 className="text-[14px] font-semibold text-slate-900 m-0">{fileUrl ? 'File ready' : title}</h4>
         {body && <p className="text-[12.5px] text-slate-500 mt-1.5 mb-0 break-words">{body}</p>}
-        <p className="text-[11px] text-slate-400 mt-3 mb-0">No real action was performed — this is a prototype.</p>
+        {fileUrl ? (
+          <>
+            <a
+              href={fileUrl}
+              download={fileNameOf(fileUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-[13px] font-medium text-white no-underline hover:bg-indigo-500"
+            >
+              <Download size={14} aria-hidden="true" /> Download file
+            </a>
+            <p className="text-[11px] text-slate-400 mt-3 mb-0">This file is served by this app.</p>
+          </>
+        ) : (
+          <p className="text-[11px] text-slate-400 mt-3 mb-0">No real action was performed — this is a prototype.</p>
+        )}
       </div>
     </div>
   )
