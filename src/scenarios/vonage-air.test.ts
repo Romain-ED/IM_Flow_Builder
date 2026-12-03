@@ -33,7 +33,8 @@ function choicesOf(node: FlowNode): Choice[] {
 /** Every node id a node can move to, including branches and shortcuts it owns. */
 function targetsOf(node: FlowNode): string[] {
   const replyTargets = actionsOf(node).flatMap((action) => (action.type === 'reply' && action.next ? [action.next] : []))
-  return [node.next, node.then, node.else, ...replyTargets, ...choicesOf(node).map((choice) => choice.next)]
+  const paymentTargets = actionsOf(node).flatMap((action) => (action.type === 'payment' ? [action.paid, action.cancelled] : []))
+  return [node.next, node.then, node.else, ...replyTargets, ...paymentTargets, ...choicesOf(node).map((choice) => choice.next)]
     .filter((id): id is string => Boolean(id))
 }
 
@@ -146,10 +147,20 @@ describe('Vonage Air scenario', () => {
     expect(actionsOf(nodes.get('welcome')!)).toEqual([expect.objectContaining({ type: 'reply', next: 'hub' })])
   })
 
-  it('stores the chosen seat and marks check-in complete', () => {
-    const seats = actionsOf(nodes.get('seat-select')!).map((action) => (action.type === 'reply' ? action.set?.seat : undefined))
-    expect(seats).toEqual(['14A', '14C', '15A'])
+  it('stores the included seat at once, and paid seats only after payment', () => {
+    const seatCards = actionsOf(nodes.get('seat-select')!)
+    expect(seatCards.map((action) => (action.type === 'reply' ? action.set?.seat : undefined))).toEqual([undefined, '14C', undefined])
+    expect(seatCards.map((action) => (action.type === 'reply' ? action.next : undefined))).toEqual(['seat-14a-payment', 'checkin-complete', 'seat-15a-payment'])
+    expect(nodes.get('seat-14a-confirmed')).toMatchObject({ set: { seat: '14A', seatFee: '$29' }, next: 'checkin-complete' })
+    expect(nodes.get('seat-15a-confirmed')).toMatchObject({ set: { seat: '15A', seatFee: '$49' }, next: 'checkin-complete' })
     expect(nodes.get('checkin-complete')).toMatchObject({ set: { checkedIn: true }, next: 'boarding-pass' })
+  })
+
+  it('charges each paid seat at its fee and returns to seat selection when cancelled', () => {
+    for (const [id, amount, confirmed] of [['seat-14a-payment', '29.00', 'seat-14a-confirmed'], ['seat-15a-payment', '49.00', 'seat-15a-confirmed']] as const) {
+      const [payment] = actionsOf(nodes.get(id)!)
+      expect(payment).toMatchObject({ type: 'payment', amount, currency: 'AUD', paid: confirmed, cancelled: 'seat-select' })
+    }
   })
 
   it('lets the customer stop partner offers, and hides the card offer once they do', () => {
@@ -176,7 +187,7 @@ describe('Vonage Air scenario', () => {
   it('uses only live-safe actions and supported message types', () => {
     const supported = new Set(['text', 'rich_card', 'carousel', 'suggested_replies', 'suggested_actions'])
     expect(allMessages.filter((message) => !supported.has(message.type))).toEqual([])
-    expect(allActions.filter((action) => action.type !== 'reply' && action.type !== 'open_url')).toEqual([])
+    expect(allActions.filter((action) => action.type !== 'reply' && action.type !== 'open_url' && action.type !== 'payment')).toEqual([])
     // Relative links resolve against the public base URL in Live RCS; absolute links must be HTTPS.
     expect(allActions.every((action) => action.type !== 'open_url' || action.url.startsWith('/') || new URL(action.url).protocol === 'https:')).toBe(true)
   })

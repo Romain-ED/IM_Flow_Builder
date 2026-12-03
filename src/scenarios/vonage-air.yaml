@@ -18,9 +18,9 @@ metadata:
     - "Entry: send VONAGE AIR as the whole message. The RCS MENU card starts the same flow."
     - "Shortcuts work once the flow has started: boarding, delay, delayed, baggage, points, menu, help."
     - "delay gives a 45-minute delay with a 08:25 departure. delayed gives 135 minutes with a 10:20 departure, which shows the meal voucher and hotel offer."
-    - "Seat picks (14A, 14C, 15A) set the seat and its fee. Check-in then shows the boarding pass."
+    - "Seat picks: 14C is included. 14A (+$29) and 15A (+$49) open a payment checkout, and the seat is confirmed only after payment. Cancelling returns to seat selection. Check-in then shows the boarding pass."
     - "Partner offers stop with 'Stop these offers'. The Frequent Flyer card offer is hidden after that."
-    - "Every action is reply or open_url, so the flow runs over Live RCS. Photos are JPEG and the logo is PNG."
+    - "Actions are reply, open_url, and payment (the seat checkout), so the flow runs over Live RCS. Photos are JPEG and the logo is PNG."
 
 brand:
   name: "Vonage Air"
@@ -223,7 +223,7 @@ nodes:
     label: "Seat selection"
     messages:
       - type: text
-        text: "Pick a seat for {{flightNumber}}. Paid seats are charged to your booking."
+        text: "Pick a seat for {{flightNumber}}. Paid seats are paid through a secure checkout before they are confirmed."
       - type: carousel
         mediaHeight: medium
         cards:
@@ -234,10 +234,7 @@ nodes:
             actions:
               - type: reply
                 label: "Choose 14A"
-                next: checkin-complete
-                set:
-                  seat: "14A"
-                  seatFee: "$29"
+                next: seat-14a-payment
           - id: seat-14c
             image: "{{imgSeatAisle}}"
             title: "14C Aisle"
@@ -256,10 +253,79 @@ nodes:
             actions:
               - type: reply
                 label: "Choose 15A"
-                next: checkin-complete
-                set:
-                  seat: "15A"
-                  seatFee: "$49"
+                next: seat-15a-payment
+
+  # Paid seats: a hosted checkout runs before the seat is confirmed. Paying continues
+  # to the confirmation node, and cancelling returns to seat selection with the seat unchanged.
+  - id: seat-14a-payment
+    label: "Seat 14A payment"
+    messages:
+      - type: text
+        text: "Seat 14A Window is +$29 for this flight. Pay to confirm it."
+      - type: suggested_actions
+        actions:
+          - type: payment
+            label: "Pay $29"
+            merchant: "Vonage Air"
+            recipient: "Vonage Air"
+            item: "Seat 14A Window upgrade"
+            amount: "29.00"
+            currency: AUD
+            reference: "{{bookingReference}}"
+            details:
+              - label: Flight
+                value: "{{flightNumber}} · {{originCode}} to {{destinationCode}}"
+              - label: Passenger
+                value: "{{customerName}} {{lastName}}"
+              - label: Seat
+                value: "14A Window"
+            paid: seat-14a-confirmed
+            cancelled: seat-select
+
+  - id: seat-14a-confirmed
+    label: "Seat 14A confirmed"
+    set:
+      seat: "14A"
+      seatFee: "$29"
+    messages:
+      - type: text
+        text: "Payment received. Receipt {{paymentId}}."
+    next: checkin-complete
+
+  - id: seat-15a-payment
+    label: "Seat 15A payment"
+    messages:
+      - type: text
+        text: "Seat 15A Extra legroom is +$49 for this flight. Pay to confirm it."
+      - type: suggested_actions
+        actions:
+          - type: payment
+            label: "Pay $49"
+            merchant: "Vonage Air"
+            recipient: "Vonage Air"
+            item: "Seat 15A Extra legroom upgrade"
+            amount: "49.00"
+            currency: AUD
+            reference: "{{bookingReference}}"
+            details:
+              - label: Flight
+                value: "{{flightNumber}} · {{originCode}} to {{destinationCode}}"
+              - label: Passenger
+                value: "{{customerName}} {{lastName}}"
+              - label: Seat
+                value: "15A Extra legroom"
+            paid: seat-15a-confirmed
+            cancelled: seat-select
+
+  - id: seat-15a-confirmed
+    label: "Seat 15A confirmed"
+    set:
+      seat: "15A"
+      seatFee: "$49"
+    messages:
+      - type: text
+        text: "Payment received. Receipt {{paymentId}}."
+    next: checkin-complete
 
   - id: checkin-complete
     label: "Check-in complete"

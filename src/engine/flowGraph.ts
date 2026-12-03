@@ -107,6 +107,10 @@ export function anchoredEdges(node: FlowNode): AnchoredEdge[] {
           const cardActions = card.actions ?? []
           cardActions.forEach((action, j) => {
             if (action.type === 'reply') add(action.next, 'flow', cardActionAnchor(i, c, j), action.label)
+            if (action.type === 'payment') {
+              add(action.paid, 'flow', cardActionAnchor(i, c, j), 'Paid')
+              add(action.cancelled, 'flow', cardActionAnchor(i, c, j), 'Cancelled')
+            }
           })
         })
         break
@@ -115,6 +119,11 @@ export function anchoredEdges(node: FlowNode): AnchoredEdge[] {
           message.actions.forEach((action, j) => {
             if (action.type === 'reply' || action.type === 'download' || action.type === 'add_to_wallet') {
               add(action.next, 'flow', actionAnchor(i, j), action.label)
+            }
+            if (action.type === 'payment') {
+              // A payment button has two outcomes: the customer pays, or cancels.
+              add(action.paid, 'flow', actionAnchor(i, j), 'Paid')
+              add(action.cancelled, 'flow', actionAnchor(i, j), 'Cancelled')
             }
           })
         }

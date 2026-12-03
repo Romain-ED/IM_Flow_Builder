@@ -25,11 +25,15 @@ export interface LiveRcsReply {
 export interface LiveRcsAction {
   id: string
   label: string
-  type: 'reply' | 'open_url'
+  type: 'reply' | 'open_url' | 'payment'
   next?: string
   startScenarioId?: string
   set?: VariableMap
   url?: string
+  /** For `payment`: the node the flow continues to when the customer pays. */
+  paid?: string
+  /** For `payment`: the node the flow continues to when the customer cancels or the checkout expires. */
+  cancelled?: string
 }
 
 export interface LiveRcsContent {
@@ -167,10 +171,23 @@ function compileAction(
     const url = resolvePublicUrl(action.url, publicBaseUrl, errors, nodeId, messageIndex, `Action "${action.label}"`)
     return url ? { id, label: action.label, type: 'open_url', url } : undefined
   }
+  if (action.type === 'payment') {
+    // The server turns this into a checkout link, so it needs the public base URL and a valid amount.
+    if (!publicBaseUrl) {
+      issue(errors, nodeId, `Payment action "${action.label}" needs a public base URL, so its checkout link is a full HTTPS address.`, messageIndex)
+    }
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(String(action.amount)) || Number(action.amount) <= 0) {
+      issue(errors, nodeId, `Payment action "${action.label}" needs an amount with up to 2 decimals, such as 29.00.`, messageIndex)
+    }
+    if (!/^[A-Za-z]{3}$/.test(action.currency)) {
+      issue(errors, nodeId, `Payment action "${action.label}" needs a 3-letter currency code, such as AUD.`, messageIndex)
+    }
+    return { id, label: action.label, type: 'payment', paid: action.paid, cancelled: action.cancelled }
+  }
   issue(
     errors,
     nodeId,
-    `Action "${action.label}" of type "${action.type}" has no configured Live RCS mapping. Use "reply" or "open_url".`,
+    `Action "${action.label}" of type "${action.type}" has no configured Live RCS mapping. Use "reply", "open_url", or "payment".`,
     messageIndex,
   )
   return undefined
@@ -376,5 +393,32 @@ export function preflightLiveRcsFlow(
 ): LiveRcsPreflightResult {
   const errors: LiveRcsIssue[] = []
   const nodes = flow.nodes.map((node) => compileNode(node, flow.variables ?? {}, options, errors))
+  checkPaymentRouting(flow, nodes, errors)
   return { success: errors.length === 0, errors, nodes }
+}
+
+/**
+ * A payment waits for the customer, so its node cannot also auto-continue, and both outcome nodes must exist.
+ * The server enforces the same rules when it creates the checkout.
+ */
+function checkPaymentRouting(flow: FlowDefinition, nodes: LiveRcsNodePlan[], errors: LiveRcsIssue[]) {
+  const nodeIds = new Set(flow.nodes.map((node) => node.id))
+  for (const plan of nodes) {
+    const payments = plan.content
+      .flatMap((content) => [...(content.actions ?? []), ...(content.cards ?? []).flatMap((card) => card.actions)])
+      .filter((action) => action.type === 'payment')
+    if (payments.length === 0) continue
+    const node = flow.nodes.find((candidate) => candidate.id === plan.nodeId)
+    if (payments.length > 1) issue(errors, plan.nodeId, 'A node can have only one payment action in Live RCS.')
+    if (node?.next || node?.condition) {
+      issue(errors, plan.nodeId, 'A node with a payment action must wait for the customer, so it cannot also set next or condition.')
+    }
+    for (const payment of payments) {
+      for (const target of [payment.paid, payment.cancelled]) {
+        if (!target || !nodeIds.has(target)) {
+          issue(errors, plan.nodeId, `Payment action "${payment.label}" continues to node "${target ?? ''}", which does not exist.`)
+        }
+      }
+    }
+  }
 }

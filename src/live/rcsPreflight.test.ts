@@ -91,7 +91,7 @@ describe('preflightLiveRcsFlow', () => {
 
     expect(result.success).toBe(false)
     expect(result.errors.map((error) => error.message).join('\n')).toContain('no native Live RCS mapping')
-    expect(result.errors.map((error) => error.message).join('\n')).toContain('Use "reply" or "open_url"')
+    expect(result.errors.map((error) => error.message).join('\n')).toContain('Use "reply", "open_url", or "payment"')
   })
 
   it('rejects unattached suggestions and public non-HTTPS URLs', () => {

@@ -104,6 +104,10 @@ export function validateFlow(raw: unknown): FlowValidationResult {
               }
               if (!action.startScenarioId) checkRef(node.id, action.next, `carousel card "${card.title}" action "${action.label}"`)
             }
+            if (action.type === 'payment') {
+              checkRef(node.id, action.paid, `carousel card "${card.title}" payment action (paid)`)
+              checkRef(node.id, action.cancelled, `carousel card "${card.title}" payment action (cancelled)`)
+            }
           }
         }
       }
@@ -114,6 +118,10 @@ export function validateFlow(raw: unknown): FlowValidationResult {
               errors.push({ nodeId: node.id, message: `Action "${action.label}" cannot define both startScenarioId and next.` })
             }
             if (!('startScenarioId' in action) || !action.startScenarioId) checkRef(node.id, action.next, `action "${action.label}"`)
+          }
+          if (action.type === 'payment') {
+            checkRef(node.id, action.paid, `payment action "${action.label}" (paid)`)
+            checkRef(node.id, action.cancelled, `payment action "${action.label}" (cancelled)`)
           }
         }
       }

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.41.0",
+    "date": "2026-12-03",
+    "changes": [
+      "Enhancement: Vonage Air seat upgrades. Seat 14A (+$29) and 15A (+$49) open a payment checkout before the seat is confirmed. Paying confirms the seat and shows the receipt number. Cancelling returns to seat selection with the seat unchanged. Seat 14C stays included.",
+      "Enhancement: the flow chart draws Paid and Cancelled edges for payment buttons, and the validator checks their target nodes."
+    ]
+  },
+  {
     "version": "0.40.0",
     "date": "2026-12-03",
     "changes": [
