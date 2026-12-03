@@ -103,6 +103,8 @@ The checked-in `VonageRcsGateway` serializes documented Messages API RCS text/su
 
 The **Live logs** page sits behind the Okta gate and polls the session list and log endpoint. Use it after a test click to select the live session, inspect the sanitized inbound webhook field shapes, identity/correlation result, errors, and outbound provider IDs, then use **Copy diagnostics** to copy the JSON. Bearer tokens, webhook signatures, and raw callback bodies are never included in the copied output. Diagnostic entries are held in the running VCR instance, so copy them before restarting or redeploying it.
 
+Every `open_url` suggestion includes a `description`. Vonage's docs list it as optional, but this agent rejects the message without it (`suggestions[0].description: is required`). The description repeats the button label.
+
 When Vonage refuses an outbound message, the log has a `provider_rejected` entry. It holds Vonage's `title`, `detail`, and `invalidParameters`, and the shape of the message that was sent (type, text length, suggestion types, and URL with its token removed). Phone numbers and checkout tokens are masked. A refused inbound delivery is rolled back and recorded as `inbound_rolled_back`. Vonage's retry of that delivery then runs again.
 
 The same log is available beside the phone: turn on **RCS messages panel** under Debug options. The panel follows the current live session (the one started from Live RCS) and uses the same view, so it needs no session selection. It is hidden below the `lg` breakpoint.

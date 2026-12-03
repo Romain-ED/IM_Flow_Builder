@@ -44,7 +44,7 @@ describe('Vonage RCS transport', () => {
       message_type: 'text',
       suggestions: [
         { type: 'reply', text: 'Continue', postback_data: 'welcome:m:1:reply:0' },
-        { type: 'open_url', text: 'Open site', postback_data: 'welcome:m:1:action:1', url: 'https://example.com' },
+        { type: 'open_url', text: 'Open site', postback_data: 'welcome:m:1:action:1', url: 'https://example.com', description: 'Open site' },
       ],
     })
   })

@@ -130,11 +130,14 @@ function toSuggestions(content: { replies?: LiveReply[]; actions?: LiveAction[] 
       return { type: 'reply', text: action.label, postback_data: action.id }
     }
     if (action.kind === 'open_url') {
+      // Vonage's docs list `description` as optional, but this agent rejects open_url suggestions without it
+      // ("suggestions[0].description: is required"). The label is short and reads well to screen readers.
       return {
         type: 'open_url',
         text: action.label,
         postback_data: action.id,
         url: action.url,
+        description: action.label,
       }
     }
     throw new Error(`Unsupported RCS action kind "${action.kind}".`)

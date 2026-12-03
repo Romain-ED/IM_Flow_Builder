@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.41.2",
+    "date": "2026-12-03",
+    "changes": [
+      "Fix: Live RCS link buttons (open_url) include the description that Vonage requires for this agent. Vonage refused messages without it, including the seat payment link in Vonage Air."
+    ]
+  },
+  {
     "version": "0.41.1",
     "date": "2026-12-03",
     "changes": [
