@@ -153,6 +153,7 @@ function compileAction(
   messageIndex: number,
   index: number,
   errors: LiveRcsIssue[],
+  publicBaseUrl: string | undefined,
 ): LiveRcsAction | undefined {
   const labelLimit = rcsCapabilities.maxButtonLabelLength
   if (labelLimit && action.label.length > labelLimit) {
@@ -163,7 +164,7 @@ function compileAction(
     return { id, label: action.label, type: 'reply', next: action.next, startScenarioId: action.startScenarioId, set: action.set }
   }
   if (action.type === 'open_url') {
-    const url = resolvePublicUrl(action.url, undefined, errors, nodeId, messageIndex, `Action "${action.label}"`)
+    const url = resolvePublicUrl(action.url, publicBaseUrl, errors, nodeId, messageIndex, `Action "${action.label}"`)
     return url ? { id, label: action.label, type: 'open_url', url } : undefined
   }
   issue(
@@ -280,7 +281,7 @@ function compileNode(
           issue(errors, node.id, `Rich card has ${message.actions?.length ?? 0} buttons; RCS allows at most ${cardActionLimit} on one card.`, index)
         }
         const actions = (message.actions ?? [])
-          .map((action, actionIndex) => compileAction(action, node.id, index, actionIndex, errors))
+          .map((action, actionIndex) => compileAction(action, node.id, index, actionIndex, errors, options.publicBaseUrl))
           .filter((action): action is LiveRcsAction => Boolean(action))
         const imageUrl = message.image
           ? resolvePublicUrl(message.image, options.publicBaseUrl, errors, node.id, index, 'Rich card image')
@@ -327,7 +328,7 @@ function compileNode(
             description,
             imageUrl,
             actions: (card.actions ?? [])
-              .map((action, actionIndex) => compileAction(action, node.id, index, cardIndex * 10 + actionIndex, errors))
+              .map((action, actionIndex) => compileAction(action, node.id, index, cardIndex * 10 + actionIndex, errors, options.publicBaseUrl))
               .filter((action): action is LiveRcsAction => Boolean(action)),
           }
         })
@@ -339,7 +340,7 @@ function compileNode(
         break
       case 'suggested_actions': {
         const actions = message.actions
-          .map((action, actionIndex) => compileAction(action, node.id, index, actionIndex, errors))
+          .map((action, actionIndex) => compileAction(action, node.id, index, actionIndex, errors, options.publicBaseUrl))
           .filter((action): action is LiveRcsAction => Boolean(action))
         addSuggestions(previous, undefined, actions, errors, node.id, index)
         break

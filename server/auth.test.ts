@@ -122,6 +122,20 @@ describe('SSO gate', () => {
     }
   })
 
+  it('serves the Vonage Air boarding pass PDF without a session, and no other PDFs', async () => {
+    const base = await start()
+    const pdf = await fetch(`${base}/assets/vonage-air/boarding-pass.pdf`, { redirect: 'manual' })
+    expect(pdf.status).not.toBe(401)
+    expect(pdf.status).not.toBe(302)
+    for (const path of [
+      '/assets/vonage-air/nested/boarding-pass.pdf',
+      '/assets/vonage-air/%2e%2e/%2e%2e/package.json',
+      '/assets/dominos-singapore-rcs-demo/boarding-pass.pdf',
+    ]) {
+      expect((await fetch(`${base}${path}`, { redirect: 'manual' })).status, path).toBe(401)
+    }
+  })
+
   it('accepts a valid signed session and rejects tampered, wrongly signed and expired ones', async () => {
     const base = await start()
     const session = { sub: 'user-1', exp: now() + 600 }

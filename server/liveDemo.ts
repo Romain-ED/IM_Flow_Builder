@@ -536,9 +536,10 @@ function interactionId(nodeId: string, messageIndex: number, kind: string, index
   return `${nodeId}:m:${messageIndex}:${kind}:${index}`
 }
 
-function createAction(action: Json, nodeId: string, messageIndex: number, index: number): LiveAction {
+function createAction(action: Json, nodeId: string, messageIndex: number, index: number, publicBaseUrl?: string | null): LiveAction {
   if (action.type === 'reply') return { id: interactionId(nodeId, messageIndex, 'action', index), label: action.label, kind: 'reply', next: action.next, startScenarioId: action.startScenarioId, set: action.set }
-  if (action.type === 'open_url') return { id: interactionId(nodeId, messageIndex, 'action', index), label: action.label, kind: 'open_url', url: action.url }
+  // Root-relative links resolve against the public base URL, with the same rules as media.
+  if (action.type === 'open_url') return { id: interactionId(nodeId, messageIndex, 'action', index), label: action.label, kind: 'open_url', url: resolveMediaUrl(action.url, publicBaseUrl) ?? action.url }
   throw new Error(`Unsupported Live RCS action type "${action.type}".`)
 }
 
@@ -612,14 +613,14 @@ function collectContent(session: LiveSession, node: Json, variables: Record<stri
       })
     }
     else if (message.type === 'document') content.push({ id: interactionId(node.id, index, 'content', 0), type: 'file', url: resolveMediaUrl(message.url, session.publicBaseUrl), filename: message.filename, title: message.title, description: message.description })
-    else if (message.type === 'rich_card') content.push({ id: interactionId(node.id, index, 'content', 0), type: 'card', title: message.title, description: message.description, url: resolveMediaUrl(message.image, session.publicBaseUrl), ...(message.mediaHeight ? { mediaHeight: message.mediaHeight } : {}), actions: (message.actions ?? []).map((action: Json, actionIndex: number) => createAction(action, node.id, index, actionIndex)) })
-    else if (message.type === 'carousel') content.push({ id: interactionId(node.id, index, 'content', 0), type: 'carousel', ...(message.mediaHeight ? { mediaHeight: message.mediaHeight } : {}), cards: message.cards.map((card: Json, cardIndex: number) => ({ id: card.id, title: card.title, description: card.description ?? card.subtitle, imageUrl: resolveMediaUrl(card.image, session.publicBaseUrl), actions: (card.actions ?? []).map((action: Json, actionIndex: number) => createAction(action, node.id, index, cardIndex * 10 + actionIndex)) })) })
+    else if (message.type === 'rich_card') content.push({ id: interactionId(node.id, index, 'content', 0), type: 'card', title: message.title, description: message.description, url: resolveMediaUrl(message.image, session.publicBaseUrl), ...(message.mediaHeight ? { mediaHeight: message.mediaHeight } : {}), actions: (message.actions ?? []).map((action: Json, actionIndex: number) => createAction(action, node.id, index, actionIndex, session.publicBaseUrl)) })
+    else if (message.type === 'carousel') content.push({ id: interactionId(node.id, index, 'content', 0), type: 'carousel', ...(message.mediaHeight ? { mediaHeight: message.mediaHeight } : {}), cards: message.cards.map((card: Json, cardIndex: number) => ({ id: card.id, title: card.title, description: card.description ?? card.subtitle, imageUrl: resolveMediaUrl(card.image, session.publicBaseUrl), actions: (card.actions ?? []).map((action: Json, actionIndex: number) => createAction(action, node.id, index, cardIndex * 10 + actionIndex, session.publicBaseUrl)) })) })
     else if (message.type === 'suggested_replies') {
       if (!previous) throw new Error('Suggestions require a preceding content message.')
       previous.replies = message.options.map((choice: Json, optionIndex: number) => ({ id: interactionId(node.id, index, 'reply', optionIndex), label: choice.label, kind: 'reply', next: choice.next, set: choice.set }))
     } else if (message.type === 'suggested_actions') {
       if (!previous) throw new Error('Suggestions require a preceding content message.')
-      previous.actions = message.actions.map((action: Json, actionIndex: number) => createAction(action, node.id, index, actionIndex))
+      previous.actions = message.actions.map((action: Json, actionIndex: number) => createAction(action, node.id, index, actionIndex, session.publicBaseUrl))
     } else if (message.type === 'input') {
       pendingInput = { variable: message.variable, next: message.next, inputType: message.inputType }
     } else {

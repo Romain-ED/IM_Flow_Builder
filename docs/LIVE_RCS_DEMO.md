@@ -118,7 +118,7 @@ The same log is available beside the phone: turn on **RCS messages panel** under
 - Set `metadata.channel: rcs` and a unique, non-empty `metadata.trigger`. RCS MENU (`metadata.id: rcs-demo-menu`) uses its exact `metadata.trigger` as the phone entry message. Other Live RCS flows start from the simulator and do not require that message from the phone.
 - For RCS MENU, the first inbound text must equal the trigger after Unicode NFC normalization, outer-whitespace trimming, and lowercase casing. Matching is full-string exact; internal whitespace, punctuation, extra text, keyword matching, and fuzzy matching are not accepted.
 - The entry trigger is separate from legacy top-level `triggers`, which remain in-flow shortcuts after startup.
-- Images, videos, documents, and rich-card/carousel media must resolve to public HTTPS URLs when deployed. VCR-root paths such as `/assets/singapore-airlines/boarding-pass-demo.pdf` are resolved against the live VCR origin.
+- Images, videos, documents, and rich-card/carousel media must resolve to public HTTPS URLs when deployed. VCR-root paths such as `/assets/singapore-airlines/boarding-pass-demo.pdf` are resolved against the live VCR origin. Root-relative `open_url` links resolve the same way, so a button can open a file such as `/assets/vonage-air/boarding-pass.pdf` on the live site.
 - Use only `reply` or `open_url` actions in live RCS content. `system_action`, lists, simulator-only cards, and call/location/calendar/custom action variants fail preflight.
 - Keep RCS limits: text ≤ 3,000 UTF-8 characters; media URL ≤ 2,000 characters; file ≤ 100 MB; carousel 2–10 cards; reply chips ≤ 11; action chips/card buttons ≤ 4.
 

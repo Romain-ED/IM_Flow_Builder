@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import source from './vonage-air.yaml?raw'
 import { BUILT_IN_SCENARIOS } from './index'
 import { parseFlowSource } from '../utils/flowSource'
+import { preflightLiveRcsFlow } from '../live/rcsPreflight'
 import { flowDefinitionSchema, type Action, type Choice, type FlowDefinition, type FlowNode } from '../schema/flow'
 
 const parsed = parseFlowSource(source, 'yaml')
@@ -67,6 +68,7 @@ const imageSpec: Record<string, [number, number]> = {
   'extra-bag.jpg': [1600, 900],
   'extra-lounge.jpg': [1600, 900],
   'extra-meal.jpg': [1600, 900],
+  'qr-code.png': [1200, 800],
 }
 
 /** Width and height from a PNG (IHDR chunk) or a JPEG (start-of-frame segment). */
@@ -89,6 +91,15 @@ function imageSize(path: string): [number, number] {
 }
 
 describe('Vonage Air scenario', () => {
+  it('turns the boarding pass download into a full HTTPS link for Live RCS', () => {
+    const withBase = preflightLiveRcsFlow(flow, { publicBaseUrl: 'https://app.example' })
+    expect(withBase.success).toBe(true)
+    expect(JSON.stringify(withBase)).toContain('https://app.example/assets/vonage-air/boarding-pass.pdf?v=1')
+
+    const withoutBase = preflightLiveRcsFlow(flow, {})
+    expect(withoutBase.errors.map((error) => error.message).join('\n')).toContain('Download boarding pass')
+  })
+
   it('is a built-in RCS scenario that starts from VONAGE AIR', () => {
     expect(BUILT_IN_SCENARIOS.map((scenario) => scenario.id)).toContain('vonage-air')
     expect(flow.metadata.channel).toBe('rcs')
@@ -166,7 +177,8 @@ describe('Vonage Air scenario', () => {
     const supported = new Set(['text', 'rich_card', 'carousel', 'suggested_replies', 'suggested_actions'])
     expect(allMessages.filter((message) => !supported.has(message.type))).toEqual([])
     expect(allActions.filter((action) => action.type !== 'reply' && action.type !== 'open_url')).toEqual([])
-    expect(allActions.every((action) => action.type !== 'open_url' || new URL(action.url).protocol === 'https:')).toBe(true)
+    // Relative links resolve against the public base URL in Live RCS; absolute links must be HTTPS.
+    expect(allActions.every((action) => action.type !== 'open_url' || action.url.startsWith('/') || new URL(action.url).protocol === 'https:')).toBe(true)
   })
 
   it('keeps carousels at 2 to 10 cards and cards and rich cards at 4 buttons or fewer', () => {
@@ -181,7 +193,7 @@ describe('Vonage Air scenario', () => {
   })
 
   it('uses image files at the spec sizes, and every image variable points at one of them', () => {
-    expect(Object.keys(imageSpec)).toHaveLength(26)
+    expect(Object.keys(imageSpec)).toHaveLength(27)
     for (const [file, [width, height]] of Object.entries(imageSpec)) {
       const path = resolve(process.cwd(), 'public/assets/vonage-air', file)
       expect(existsSync(path), file).toBe(true)

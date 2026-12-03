@@ -174,9 +174,11 @@ const EXEMPT_PATHS = new Set(['/_/health', '/manifest.webmanifest', '/sw.js', '/
 const WORKBOX_PATH = /^\/workbox-[\w-]+\.js$/
 /** Raster promo images that Live RCS sends to Vonage as card media. Vonage fetches them without signing in, so only image files directly in these folders are public. SVG is left out because it can carry script. */
 const PUBLIC_RCS_MEDIA_PATH = /^\/assets\/(?:dominos-singapore-rcs-demo|vonage-air)\/[^/]+\.(?:jpe?g|png|gif|webp)$/i
+/** The Vonage Air sample boarding pass, linked from an RCS download button. Only PDFs directly in that folder are public. */
+const PUBLIC_VONAGE_DOCUMENT_PATH = /^\/assets\/vonage-air\/[^/]+\.pdf$/i
 
 function isExempt(pathname: string, publicShare: boolean): boolean {
-  return EXEMPT_PATHS.has(pathname) || WORKBOX_PATH.test(pathname) || PUBLIC_RCS_MEDIA_PATH.test(pathname) || pathname.startsWith('/webhooks/vonage/') || (publicShare && (pathname === '/api/share' || pathname.startsWith('/api/share/')))
+  return EXEMPT_PATHS.has(pathname) || WORKBOX_PATH.test(pathname) || PUBLIC_RCS_MEDIA_PATH.test(pathname) || PUBLIC_VONAGE_DOCUMENT_PATH.test(pathname) || pathname.startsWith('/webhooks/vonage/') || (publicShare && (pathname === '/api/share' || pathname.startsWith('/api/share/')))
 }
 
 export function createAuth(env: Env, provider?: OidcProvider): Auth {

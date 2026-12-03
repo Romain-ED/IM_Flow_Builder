@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.39.0",
+    "date": "2026-12-03",
+    "changes": [
+      "Enhancement: Vonage Air check-in ends with a fake QR code card ('Scan at the gate') and a 'Download boarding pass' button that opens the sample PDF at /assets/vonage-air/boarding-pass.pdf.",
+      "Enhancement: Live RCS resolves root-relative open_url links against the public base URL, the same as media, so a button can open a file on the live site. Relative links without a base URL fail the Live RCS preflight.",
+      "Enhancement: the sign-in exemption for /assets/vonage-air/ also covers direct PDF files in that folder, so the boarding pass opens without signing in. Other folders and nested paths stay protected."
+    ]
+  },
+  {
     "version": "0.38.0",
     "date": "2026-12-01",
     "changes": [

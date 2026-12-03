@@ -113,6 +113,7 @@ variables:
   imgExtraBag: "/assets/vonage-air/extra-bag.jpg?v=2"              # 1600x900 carousel
   imgExtraLounge: "/assets/vonage-air/extra-lounge.jpg?v=2"        # 1600x900 carousel
   imgExtraMeal: "/assets/vonage-air/extra-meal.jpg?v=2"            # 1600x900 carousel
+  imgQrCode: "/assets/vonage-air/qr-code.png?v=1"                   # 1200x800 tall (fake, not scannable)
 
 triggers:
   - keywords: [boarding]
@@ -277,7 +278,15 @@ nodes:
         mediaHeight: tall
         title: "Boarding pass · {{flightNumber}} · Seat {{seat}}"
         description: "{{customerName}} {{lastName}} · {{originCode}} to {{destinationCode}} · Gate {{gate}} · Boarding {{boardingTime}}, group {{boardingGroup}}"
+      - type: rich_card
+        image: "{{imgQrCode}}"
+        mediaHeight: tall
+        title: "Scan at the gate"
+        description: "Hold this code up at the gate scanner for {{flightNumber}}. Boarding starts at {{boardingTime}}."
         actions:
+          - type: open_url
+            label: "Download boarding pass"
+            url: "/assets/vonage-air/boarding-pass.pdf?v=1"
           - type: reply
             label: "Gold Coast offers"
             next: gold-coast-offers
