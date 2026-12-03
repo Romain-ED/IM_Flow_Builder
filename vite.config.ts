@@ -20,6 +20,9 @@ export default defineConfig(() => {
         '/api/share': `http://127.0.0.1:${process.env.SHARE_API_PORT || 3000}`,
         // Live RCS diagnostics, sessions, and logs. Without this, Vite serves index.html for these paths.
         '/api/live': `http://127.0.0.1:${process.env.SHARE_API_PORT || 3000}`,
+        // Hosted payment checkouts. Local runs need PAYMENT_STORE_PATH set on the server (see docs/SCENARIO_AUTHORING_GUIDE.md).
+        '/api/payments': `http://127.0.0.1:${process.env.SHARE_API_PORT || 3000}`,
+        '/pay/': `http://127.0.0.1:${process.env.SHARE_API_PORT || 3000}`,
       },
     },
     plugins: [
@@ -69,8 +72,8 @@ export default defineConfig(() => {
           navigateFallback: undefined,
           runtimeCaching: [
             {
-              // SSO routes (/auth/, /api/) are excluded and always go straight to the network.
-              urlPattern: ({ request, url }) => request.mode === 'navigate' && !/^\/(auth|api)\//.test(url.pathname),
+              // SSO routes (/auth/, /api/) and hosted checkout pages (/pay/) always go straight to the network, never the cache.
+              urlPattern: ({ request, url }) => request.mode === 'navigate' && !/^\/(auth|api|pay)\//.test(url.pathname),
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'pages',

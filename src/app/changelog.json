@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.40.0",
+    "date": "2026-12-03",
+    "changes": [
+      "Enhancement: a new `payment` action opens a hosted checkout page on this server. The customer pays on a fake card form with test cards, a 3-D Secure step, decline and retry, and a receipt. The scenario then continues at its `paid` or `cancelled` node, in the simulator and in Live RCS. Amount, item, recipient, and details come from the scenario, and `{{paymentId}}` holds the receipt number.",
+      "Enhancement: checkout records are stored in VCR account state, so they survive restarts and redeploys. Local development needs PAYMENT_STORE_PATH. Checkout pages need no sign-in, and the checkout API stays behind sign-in."
+    ]
+  },
+  {
     "version": "0.39.2",
     "date": "2026-12-03",
     "changes": [

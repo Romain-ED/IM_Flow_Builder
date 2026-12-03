@@ -4,6 +4,7 @@ import { diffVariableEvents } from '../../engine/eventStore'
 import type { SimulatorState } from '../storeTypes'
 import type { StoreContext } from '../storeContext'
 import { MAX_AUTO_HOPS, applyFastMode } from '../storeHelpers'
+import { abandonPaymentCheckout } from '../../utils/paymentCheckout'
 
 export const createPlaybackSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'goToNode' | 'restart' | 'back' | 'jumpToNode'>> => (set, get) => {
   const { isLocked, pushSnapshot, waitWhilePaused, sleepCancelable } = ctx
@@ -13,7 +14,9 @@ export const createPlaybackSlice = (ctx: StoreContext): StateCreator<SimulatorSt
       if (state.liveSessionActive) return
       if (!state.flow) return
       const token = state.playToken + 1
-      set({ playToken: token, isPlaying: true, pendingOutcome: null, isTyping: false })
+      // Moving on from a node that is waiting for a payment abandons that checkout.
+      abandonPaymentCheckout(state.paymentCheckout?.token ?? null)
+      set({ playToken: token, isPlaying: true, pendingOutcome: null, isTyping: false, paymentCheckout: null })
 
       const plan = computeNodePlan(state.flow, nodeId, state.variables)
 
@@ -101,8 +104,10 @@ export const createPlaybackSlice = (ctx: StoreContext): StateCreator<SimulatorSt
       if (s.liveSessionActive) return
       if (!s.flow) return
       const token = s.playToken + 1
+      abandonPaymentCheckout(s.paymentCheckout?.token ?? null)
       set({
         variables: { ...s.configuredVariables },
+        paymentCheckout: null,
         history: [],
         events: [{ type: 'scenario_restarted', at: Date.now() }],
         snapshots: [],
@@ -128,6 +133,7 @@ export const createPlaybackSlice = (ctx: StoreContext): StateCreator<SimulatorSt
       if (s.liveSessionActive) return
       if (s.snapshots.length === 0) return
       const last = s.snapshots[s.snapshots.length - 1]
+      abandonPaymentCheckout(s.paymentCheckout?.token ?? null)
       set({
         ...last,
         snapshots: s.snapshots.slice(0, -1),
@@ -137,6 +143,7 @@ export const createPlaybackSlice = (ctx: StoreContext): StateCreator<SimulatorSt
         activeListSheet: null,
         externalActionModal: null,
         webSheetUrl: null,
+        paymentCheckout: null,
       })
     },
 

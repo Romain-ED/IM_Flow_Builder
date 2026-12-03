@@ -62,7 +62,7 @@ function sendError(response: ServerResponse, statusCode: number, code: string, m
 }
 
 /** Rightmost X-Forwarded-For entry (appended by the platform proxy), else the socket address. */
-function clientIp(request: IncomingMessage): string {
+export function clientIp(request: IncomingMessage): string {
   const forwarded = request.headers['x-forwarded-for']
   if (typeof forwarded === 'string' && forwarded.trim()) {
     const last = (forwarded.split(',').pop() ?? '').trim()
@@ -71,7 +71,7 @@ function clientIp(request: IncomingMessage): string {
   return request.socket?.remoteAddress ?? 'unknown'
 }
 
-function createRateLimiter(now: () => number) {
+export function createRateLimiter(now: () => number) {
   const windows = new Map<string, { count: number; resetAt: number }>()
   return function hit(bucket: string, ip: string, { max, windowMs }: RateLimit): number {
     const key = `${bucket}|${ip}`

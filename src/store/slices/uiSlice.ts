@@ -4,7 +4,7 @@ import type { SimulatorState } from '../storeTypes'
 import type { StoreContext } from '../storeContext'
 import { persistPrefs } from '../storeHelpers'
 
-export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'openListSheet' | 'closeListSheet' | 'openBoardingPassPreview' | 'closeBoardingPassPreview' | 'closeExternalActionModal' | 'closeWebSheet' | 'showToast' | 'dismissToast' | 'togglePause' | 'toggleFastMode' | 'toggleScenarioNotes' | 'togglePresenterMode' | 'toggleDebugPanel' | 'toggleRcsMessagesPanel' | 'toggleDebugWarnings' | 'setChannel' | 'setPhonePlatform' | 'setStartNodeOverride'>> => (set) => {
+export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'openListSheet' | 'closeListSheet' | 'openBoardingPassPreview' | 'closeBoardingPassPreview' | 'closeExternalActionModal' | 'closeWebSheet' | 'showToast' | 'dismissToast' | 'togglePause' | 'toggleFastMode' | 'toggleScenarioNotes' | 'togglePresenterMode' | 'toggleDebugPanel' | 'toggleRcsMessagesPanel' | 'toggleDebugWarnings' | 'setChannel' | 'setPhonePlatform' | 'setStartNodeOverride'>> => (set, get) => {
   const { isLocked } = ctx
   return {
     openListSheet: (message) => set({ activeListSheet: message }),
@@ -12,7 +12,12 @@ export const createUiSlice = (ctx: StoreContext): StateCreator<SimulatorState, [
     openBoardingPassPreview: (message) => set({ boardingPassPreview: message }),
     closeBoardingPassPreview: () => set({ boardingPassPreview: null }),
     closeExternalActionModal: () => set({ externalActionModal: null }),
-    closeWebSheet: () => set({ webSheetUrl: null }),
+    closeWebSheet: () => {
+      // Closing the checkout sheet before paying counts as cancelled, so the flow continues on its cancelled branch.
+      const waitingForPayment = get().paymentCheckout !== null
+      set({ webSheetUrl: null })
+      if (waitingForPayment) get().cancelPaymentCheckout()
+    },
     showToast: (message) => set({ toast: { id: createId('toast'), message } }),
     dismissToast: () => set({ toast: null }),
 

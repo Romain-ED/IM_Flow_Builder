@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { createFileInbox, createMemoryInbox, type InboundInbox, type InboxMessage } from './inboundInbox.js'
-import type { Env, GatewayResult, Json, LiveAction, LiveContent, LiveDemoConfig, LiveMode, LiveSession, LiveSessionStore, RcsGateway } from './types.js'
+import type { CheckoutRecord, Env, GatewayResult, Json, LiveAction, LiveCheckoutPort, LiveContent, LiveDemoConfig, LiveMode, LiveSession, LiveSessionStore, RcsGateway } from './types.js'
 import { createApplicationJwt, toVonageRcsMessage, verifyVonageSignedWebhook } from './vonageRcs.js'
 
 const MAX_AUTO_HOPS = 50
@@ -536,6 +536,31 @@ function interactionId(nodeId: string, messageIndex: number, kind: string, index
   return `${nodeId}:m:${messageIndex}:${kind}:${index}`
 }
 
+/** Actions attached to one authored message: suggested actions, and card actions for rich cards and carousels. */
+function messageActions(message: Json): Json[] {
+  if (!message || typeof message !== 'object') return []
+  const direct: Json[] = Array.isArray(message.actions) ? message.actions : []
+  const cardActions: Json[] = Array.isArray(message.cards)
+    ? message.cards.flatMap((card: Json) => (card && Array.isArray(card.actions) ? card.actions : []))
+    : []
+  return [...direct, ...cardActions]
+}
+
+/** Swaps each `payment` action in a node for the `open_url` link to its hosted checkout. */
+function withPaymentLink(node: Json, link: Json): Json {
+  const swap = (actions: Json[]) => actions.map((action: Json) => (action?.type === 'payment' ? link : action))
+  const messages = (node.messages ?? []).map((message: Json) => {
+    if (!message || typeof message !== 'object') return message
+    const copy = { ...message }
+    if (Array.isArray(message.actions)) copy.actions = swap(message.actions)
+    if (Array.isArray(message.cards)) {
+      copy.cards = message.cards.map((card: Json) => (card && Array.isArray(card.actions) ? { ...card, actions: swap(card.actions) } : card))
+    }
+    return copy
+  })
+  return { ...node, messages }
+}
+
 function createAction(action: Json, nodeId: string, messageIndex: number, index: number, publicBaseUrl?: string | null): LiveAction {
   if (action.type === 'reply') return { id: interactionId(nodeId, messageIndex, 'action', index), label: action.label, kind: 'reply', next: action.next, startScenarioId: action.startScenarioId, set: action.set }
   // Root-relative links resolve against the public base URL, with the same rules as media.
@@ -654,6 +679,8 @@ export class LiveDemoService {
   gateway: RcsGateway
   inbox: InboundInbox
   webhookReplayIds: Map<string, number>
+  /** Hosted checkouts for `payment` actions. Null until app.ts connects them with `useCheckouts`. */
+  paymentCheckouts: LiveCheckoutPort | null = null
   diagnosticEvents: Json[]
   _alwaysOnFlowCache: { flow: Json; catalog: Json[] | undefined } | null | undefined
   _alwaysOnFlowError?: string
@@ -674,6 +701,11 @@ export class LiveDemoService {
     this.webhookReplayIds = new Map()
     this.diagnosticEvents = []
     this._alwaysOnFlowCache = undefined
+  }
+
+  /** Connects the hosted checkout service so sessions can send `payment` actions and resume after them. */
+  useCheckouts(checkouts: LiveCheckoutPort) {
+    this.paymentCheckouts = checkouts
   }
 
   diagnostics() {
@@ -903,6 +935,7 @@ export class LiveDemoService {
     session.currentNodeId = null
     session.pendingInput = null
     session.correlation = {}
+    session.pendingPayment = null
     session.processedInbound = []
     session.outbound = []
     session.events = []
@@ -930,7 +963,8 @@ export class LiveDemoService {
     session.variables = { ...session.variables, ...(node.set ?? {}) }
     event(session, 'node_entered', { nodeId })
 
-    const { content, pendingInput } = collectContent(session, node, session.variables)
+    const preparedNode = await this.preparePaymentActions(session, node)
+    const { content, pendingInput } = collectContent(session, preparedNode, session.variables)
     for (const item of content) {
       const result = await this.gateway.send(item, session.recipient)
       const outbound = { id: randomUUID(), providerMessageId: result.providerMessageId, nodeId, content: item, status: result.status, at: now() }
@@ -963,6 +997,72 @@ export class LiveDemoService {
       session.status = node.end ? 'completed' : 'awaiting_reply'
     }
     session.updatedAt = now()
+  }
+
+  /**
+   * Creates the hosted checkout for a node's `payment` action and swaps the action for an `open_url`
+   * link to it. Runs before the node's messages are sent, so the link is already valid when the phone gets it.
+   */
+  async preparePaymentActions(session: LiveSession, node: Json): Promise<Json> {
+    const payments: Json[] = []
+    for (const message of node.messages ?? []) {
+      for (const action of messageActions(message)) if (action?.type === 'payment') payments.push(action)
+    }
+    if (payments.length === 0) return node
+    if (payments.length > 1) throw new Error(`Live RCS node "${node.id}" can have only one payment action.`)
+    if (node.next || node.condition) {
+      throw new Error(`Live RCS node "${node.id}" has a payment action, so it must wait for the customer and cannot also set next or condition.`)
+    }
+    if (!this.paymentCheckouts) throw new Error('Payment checkouts are not configured on this server.')
+    if (!session.publicBaseUrl) throw new Error('Live RCS payment links need a public base URL (LIVE_RCS_PUBLIC_BASE_URL).')
+
+    const data = interpolate(payments[0], session.variables)
+    const paidNext = String(data.paid ?? '')
+    const cancelledNext = String(data.cancelled ?? '')
+    for (const target of [paidNext, cancelledNext]) {
+      if (!session.flow.nodes.some((candidate: Json) => candidate.id === target)) {
+        throw new Error(`Payment action in node "${node.id}" points to missing node "${target}".`)
+      }
+    }
+    const checkout = await this.paymentCheckouts.createLiveCheckout({
+      display: { merchant: data.merchant, recipient: data.recipient, item: data.item, amount: data.amount, currency: data.currency, reference: data.reference, details: data.details ?? [] },
+      sessionId: session.id,
+      nodeId: node.id,
+      paidNext,
+      cancelledNext,
+      publicBaseUrl: session.publicBaseUrl,
+    })
+    session.pendingPayment = { checkoutKey: checkout.checkoutKey, receiptId: checkout.receiptId, nodeId: node.id }
+    event(session, 'payment_started', { nodeId: node.id, receiptId: checkout.receiptId })
+    return withPaymentLink(node, { type: 'open_url', label: data.label, url: checkout.url })
+  }
+
+  /** Called when a hosted checkout is paid, cancelled, or expired. Continues the session once; repeats do nothing. */
+  async settlePayment(record: CheckoutRecord) {
+    const source = record.source
+    if (source.kind !== 'live') return
+    const session = this.store.get(source.sessionId)
+    const pending = session?.pendingPayment
+    if (!session || !pending || pending.checkoutKey !== record.checkoutKey || session.currentNodeId !== source.nodeId) return
+
+    // Clear the wait before the first await, so a second settlement sees no pending payment.
+    session.pendingPayment = null
+    session.variables = { ...session.variables, paymentId: record.receiptId, paymentStatus: record.status }
+    event(session, 'payment_settled', { nodeId: source.nodeId, receiptId: record.receiptId, status: record.status })
+    appendTimeline(session, {
+      sender: 'user',
+      nodeId: source.nodeId,
+      message: liveMessageFromContent({ type: 'text', text: record.status === 'paid' ? 'Payment completed' : 'Payment cancelled' }, 'user', session),
+    })
+    session.updatedAt = now()
+    this.store.save(session)
+    try {
+      await this.enterNode(session, record.status === 'paid' ? source.paidNext : source.cancelledNext)
+    } catch (error) {
+      this.recordDiagnostic({ type: 'payment_resume_failed', sessionId: session.id, error: error instanceof Error ? error.message : 'Could not continue the session.' })
+    }
+    session.updatedAt = now()
+    this.store.save(session)
   }
 
   async handleInbound(payload: Json) {
@@ -999,6 +1099,13 @@ export class LiveDemoService {
     if (session.processedInbound.includes(eventId)) {
       this.recordDiagnostic({ type: 'inbound_duplicate', sessionId: session.id, eventId, postbackId })
       return presenterSnapshot(session)
+    }
+
+    // The server cannot see a closed checkout tab, so an unpaid checkout expires here, on the next message from the phone.
+    if (session.pendingPayment && this.paymentCheckouts) {
+      await this.paymentCheckouts.expireIfDue(session.pendingPayment.checkoutKey).catch((error: unknown) => {
+        this.recordDiagnostic({ type: 'payment_expiry_check_failed', sessionId: session.id, error: error instanceof Error ? error.message : 'unknown' })
+      })
     }
 
     let next: string | undefined

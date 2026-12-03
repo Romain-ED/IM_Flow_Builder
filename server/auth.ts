@@ -176,9 +176,11 @@ const WORKBOX_PATH = /^\/workbox-[\w-]+\.js$/
 const PUBLIC_RCS_MEDIA_PATH = /^\/assets\/(?:dominos-singapore-rcs-demo|vonage-air)\/[^/]+\.(?:jpe?g|png|gif|webp)$/i
 /** The Vonage Air sample boarding pass, linked from an RCS download button. Only PDFs directly in that folder are public. */
 const PUBLIC_VONAGE_DOCUMENT_PATH = /^\/assets\/vonage-air\/[^/]+\.pdf$/i
+/** Hosted checkout pages (server/paymentCheckouts.ts). A customer opens them on a phone, with no sign-in. Each path needs an unguessable token. The JSON API under /api/payments stays behind sign-in. */
+const PUBLIC_CHECKOUT_PATH = /^\/pay\/[A-Za-z0-9_-]{32,64}(?:\/(?:submit|challenge|cancel|result))?$/
 
 function isExempt(pathname: string, publicShare: boolean): boolean {
-  return EXEMPT_PATHS.has(pathname) || WORKBOX_PATH.test(pathname) || PUBLIC_RCS_MEDIA_PATH.test(pathname) || PUBLIC_VONAGE_DOCUMENT_PATH.test(pathname) || pathname.startsWith('/webhooks/vonage/') || (publicShare && (pathname === '/api/share' || pathname.startsWith('/api/share/')))
+  return EXEMPT_PATHS.has(pathname) || WORKBOX_PATH.test(pathname) || PUBLIC_RCS_MEDIA_PATH.test(pathname) || PUBLIC_VONAGE_DOCUMENT_PATH.test(pathname) || PUBLIC_CHECKOUT_PATH.test(pathname) || pathname.startsWith('/webhooks/vonage/') || (publicShare && (pathname === '/api/share' || pathname.startsWith('/api/share/')))
 }
 
 export function createAuth(env: Env, provider?: OidcProvider): Auth {

@@ -221,6 +221,20 @@ Discriminated by `type`:
 - type: call               # simulates dialing, no reply message sent
   label: "Call support"
   phoneNumber: "{{supportPhone}}"
+
+- type: payment            # opens a hosted checkout; continues at paid or cancelled
+  label: "Pay {{total}}"
+  merchant: "Acme Pizza"
+  recipient: "Acme Pizza Pte Ltd"
+  item: "Large pepperoni"
+  amount: "{{total}}"
+  currency: SGD
+  reference: "{{orderId}}"
+  details:
+    - label: Delivery
+      value: "Tonight, 7 pm"
+  paid: order_confirmed
+  cancelled: order_cancelled
 ```
 
 A `reply` action may use `startScenarioId` instead of `next` to start a registered built-in RCS scenario immediately. The target must be a built-in RCS registry id; it is not an in-flow node reference, and `startScenarioId` and `next` are mutually exclusive.
@@ -231,6 +245,25 @@ The built-in RCS Demo Menu uses this action to route its authored cards. Custom 
 Internals of the `target` behavior, with file paths and gotchas, are in [OPEN_URL.md](OPEN_URL.md).
 `location`/`calendar`/`custom` action types also exist but have no real
 WhatsApp/RCS button-type equivalent — prefer `reply`/`open_url`/`call`.
+
+### Payment actions
+
+`payment` is a button that opens a hosted checkout page on the server. The customer pays on a fake card form, and the scenario continues at `paid` or `cancelled`. It works in the simulator and in Live RCS. The button is a simulator extension: Live sends it as an `open_url` link to the checkout page.
+
+Fields:
+
+- `merchant`, `recipient`, `item`: text, up to 80, 80, and 120 characters.
+- `amount`: a positive number with up to 2 decimals. `currency`: a 3-letter code such as `SGD`.
+- `reference` (optional, up to 64 characters) and `details` (optional, up to 6 `label`/`value` rows).
+- `paid` and `cancelled`: node ids to continue to. Both must exist.
+
+Text fields accept `{{variables}}`. After a result, the scenario can read `{{paymentId}}` (the receipt, such as `PAY-1A2B3C4D5E`) and `{{paymentStatus}}` (`paid`, `cancelled`, or `expired`).
+
+The scenario continues at `cancelled` when the customer cancels, closes the page, or the checkout expires after 15 minutes. A declined card keeps the checkout open for a retry.
+
+Test cards: `4242 4242 4242 4242` is approved, `4000 0000 0000 0002` is declined, and `4000 0027 6000 3184` asks for the one-time code `123456`. Other valid numbers are approved.
+
+Live RCS allows one `payment` action per node, and that node cannot also set `next` or `condition`. Hosting, storage, and the Live flow are described in [PAYMENT_CHECKOUT.md](PAYMENT_CHECKOUT.md).
 
 ## Message types
 

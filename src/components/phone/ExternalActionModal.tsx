@@ -1,4 +1,4 @@
-import { X, ExternalLink, Phone, MapPin, Calendar, Sparkles, Download } from 'lucide-react'
+import { X, ExternalLink, Phone, MapPin, Calendar, CreditCard, Sparkles, Download } from 'lucide-react'
 import { useSimulatorStore } from '../../store/simulatorStore'
 import type { Action } from '../../schema/messages'
 
@@ -11,6 +11,11 @@ const CONTENT: Record<
     icon: ExternalLink,
     title: 'Opening link (simulated)',
     body: action.type === 'open_url' ? action.url : '',
+  }),
+  payment: (action) => ({
+    icon: CreditCard,
+    title: 'Payment (simulated)',
+    body: action.type === 'payment' ? `${action.merchant}: ${action.item}` : '',
   }),
   call: (action) => ({
     icon: Phone,

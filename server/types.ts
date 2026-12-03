@@ -135,6 +135,54 @@ export interface LiveSession {
     latestProvider: LiveActivityEntry | null
   }
   provider: { latestStatus: string | null; updatedAt: string | null }
+  /** Set while the session waits for a hosted checkout (a `payment` action) to settle. */
+  pendingPayment?: { checkoutKey: string; receiptId: string; nodeId: string } | null
+}
+
+export type CheckoutStatus = 'pending' | 'paid' | 'cancelled' | 'expired'
+
+/** Display values for a hosted checkout. Only validated, length-capped text is stored. */
+export interface CheckoutDisplay {
+  merchant: string
+  recipient: string
+  item: string
+  amount: string
+  currency: string
+  reference: string | null
+  details: Array<{ label: string; value: string }>
+}
+
+/** Who opened the checkout. Live checkouts carry the session and the nodes to continue to. */
+export type CheckoutSource =
+  | { kind: 'simulator' }
+  | { kind: 'live'; sessionId: string; nodeId: string; paidNext: string; cancelledNext: string }
+
+/** A stored checkout. Keyed by the SHA-256 of its token, so the token itself is never stored. */
+export interface CheckoutRecord {
+  checkoutKey: string
+  receiptId: string
+  status: CheckoutStatus
+  createdAt: string
+  expiresAt: string
+  settledAt: string | null
+  display: CheckoutDisplay
+  source: CheckoutSource
+}
+
+export interface LiveCheckoutInput {
+  /** Raw `payment` action fields after variable interpolation. */
+  display: Json
+  sessionId: string
+  nodeId: string
+  paidNext: string
+  cancelledNext: string
+  publicBaseUrl: string
+}
+
+/** The part of the hosted checkout service that Live RCS sessions use. */
+export interface LiveCheckoutPort {
+  createLiveCheckout(input: LiveCheckoutInput): Promise<{ url: string; checkoutKey: string; receiptId: string }>
+  expireIfDue(checkoutKey: string): Promise<CheckoutRecord | null>
 }
 
 export interface LiveSessionStore {

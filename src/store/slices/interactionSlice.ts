@@ -8,10 +8,121 @@ import { findActiveInput } from '../../utils/selectors'
 import { BUILT_IN_SCENARIOS } from '../../scenarios'
 import type { SimulatorState } from '../storeTypes'
 import type { StoreContext } from '../storeContext'
+import type { Action } from '../../schema/messages'
+import {
+  abandonPaymentCheckout,
+  cancelPaymentCheckout as requestPaymentCancel,
+  createPaymentCheckout,
+  fetchPaymentStatus,
+  PaymentApiError,
+  type PaymentRequest,
+  type PaymentStatusValue,
+} from '../../utils/paymentCheckout'
 
-export const createInteractionSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'handleChoice' | 'handleListRowSelect' | 'handleAction' | 'handleInputSubmit' | 'handleFreeText' | 'handleOtpSubmit' | 'simulateCardAction' | 'handleBoardingPassAction'>> => (set, get) => {
-  const { pushSnapshot, applyInteractionResult } = ctx
+type PaymentAction = Extract<Action, { type: 'payment' }>
+
+/** How often the simulator asks the server whether the customer has paid. */
+const PAYMENT_POLL_MS = 2_500
+
+function formatAmount(amount: string | number): string {
+  const value = Number(amount)
+  return Number.isFinite(value) ? value.toFixed(2) : String(amount)
+}
+
+function paymentRequest(action: PaymentAction): PaymentRequest {
   return {
+    merchant: action.merchant,
+    recipient: action.recipient,
+    item: action.item,
+    amount: action.amount,
+    currency: action.currency,
+    reference: action.reference,
+    details: action.details ?? [],
+  }
+}
+
+export const createInteractionSlice = (ctx: StoreContext): StateCreator<SimulatorState, [], [], Pick<SimulatorState, 'handleChoice' | 'handleListRowSelect' | 'handleAction' | 'handleInputSubmit' | 'handleFreeText' | 'handleOtpSubmit' | 'simulateCardAction' | 'handleBoardingPassAction' | 'cancelPaymentCheckout'>> => (set, get) => {
+  const { pushSnapshot, applyInteractionResult } = ctx
+
+  /** Continues the flow from a payment result. Only the checkout still waiting can settle, so repeats do nothing. */
+  function settlePayment(token: string, status: PaymentStatusValue, receiptId: string | null) {
+    const current = get().paymentCheckout
+    if (!current || current.token !== token) return
+    set({ paymentCheckout: null, webSheetUrl: null })
+    const paid = status === 'paid'
+    const label = paid ? `Paid ${current.action.currency.toUpperCase()} ${formatAmount(current.action.amount)}` : 'Payment cancelled'
+    pushSnapshot()
+    applyInteractionResult(
+      resolveAction(
+        {
+          type: 'reply',
+          label,
+          next: paid ? current.action.paid : current.action.cancelled,
+          set: { paymentId: receiptId ?? '', paymentStatus: status },
+        },
+        current.nodeId,
+      ),
+    )
+  }
+
+  function schedulePaymentPoll(token: string) {
+    window.setTimeout(() => void pollPayment(token), PAYMENT_POLL_MS)
+  }
+
+  async function pollPayment(token: string) {
+    if (get().paymentCheckout?.token !== token) return
+    try {
+      const { status, receiptId } = await fetchPaymentStatus(token)
+      if (get().paymentCheckout?.token !== token) return
+      if (status === 'pending') schedulePaymentPoll(token)
+      else settlePayment(token, status, receiptId)
+    } catch (error) {
+      if (get().paymentCheckout?.token !== token) return
+      if (error instanceof PaymentApiError && error.statusCode === 404) {
+        get().showToast('This payment checkout is no longer available.')
+        settlePayment(token, 'cancelled', null)
+      } else {
+        // Network or server trouble: keep waiting, the checkout expires on its own.
+        schedulePaymentPoll(token)
+      }
+    }
+  }
+
+  async function startPaymentCheckout(action: PaymentAction, nodeId: string) {
+    const startedAt = Date.now()
+    // Set before the request so a second tap cannot start a second checkout.
+    set({ paymentCheckout: { nodeId, action, startedAt, token: null } })
+    try {
+      const { token, checkoutPath } = await createPaymentCheckout(paymentRequest(action))
+      const current = get().paymentCheckout
+      if (!current || current.startedAt !== startedAt) {
+        // Restart, Back, or a close happened while the checkout was being created.
+        abandonPaymentCheckout(token)
+        return
+      }
+      set({ paymentCheckout: { ...current, token }, webSheetUrl: new URL(checkoutPath, window.location.origin).href })
+      schedulePaymentPoll(token)
+    } catch (error) {
+      if (get().paymentCheckout?.startedAt === startedAt) set({ paymentCheckout: null })
+      get().showToast(error instanceof Error ? error.message : 'Could not start the payment.')
+    }
+  }
+
+  return {
+    cancelPaymentCheckout: () => {
+      const pending = get().paymentCheckout
+      if (!pending) return
+      if (!pending.token) {
+        // Still being created: clearing the state makes startPaymentCheckout cancel it when it finishes.
+        set({ paymentCheckout: null })
+        return
+      }
+      const token = pending.token
+      void requestPaymentCancel(token)
+        .then(({ status, receiptId }) => settlePayment(token, status, receiptId))
+        .catch(() => undefined)
+    },
+
     handleChoice: (choice) => {
       const s = get()
       if (s.liveSessionActive) return
@@ -35,6 +146,11 @@ export const createInteractionSlice = (ctx: StoreContext): StateCreator<Simulato
       if (action.type === 'reply' && action.startScenarioId) {
         if (!BUILT_IN_SCENARIOS.some((scenario) => scenario.id === action.startScenarioId)) return
         get().loadBuiltInScenario(action.startScenarioId, true)
+        return
+      }
+      if (action.type === 'payment') {
+        if (s.paymentCheckout) return
+        void startPaymentCheckout(action, s.currentNodeId)
         return
       }
       if (action.type !== 'reply') {

@@ -43,13 +43,13 @@ export function isVcrRuntime(env: Env): boolean {
 }
 
 /** Account State on VCR. The SDK is imported lazily so local runs never need the platform. */
-export function createVcrShareStore(): ShareStore {
+export function createVcrShareStore(keyPrefix: string = STORE_KEY_PREFIX): ShareStore {
   let statePromise: Promise<AccountState> | null = null
   const state = (): Promise<AccountState> => {
     statePromise ??= import('@vonage/vcr-sdk').then(({ vcr }) => vcr.getAccountState() as unknown as AccountState)
     return statePromise
   }
-  const k = (key: string) => `${STORE_KEY_PREFIX}${key}`
+  const k = (key: string) => `${keyPrefix}${key}`
   return {
     durable: true,
     kind: 'vcr-account-state',

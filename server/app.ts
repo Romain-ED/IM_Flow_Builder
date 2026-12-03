@@ -6,6 +6,7 @@ import { getLiveDemoConfig, LiveDemoService, summarizeInboundPayload, verifyWebh
 import { isValidContactPhone, MAX_CONTACT_NAME_LENGTH, resolveContactNames, type ContactNames } from './contactNames.js'
 import { createAuth, type OidcProvider } from './auth.js'
 import { createShareLinks, type ShareLinks } from './shareLinks.js'
+import { createPaymentCheckouts, type PaymentCheckouts } from './paymentCheckouts.js'
 import { isVcrRuntime } from './shareStore.js'
 import type { Env, Json } from './types.js'
 
@@ -284,16 +285,21 @@ export interface CreateAppOptions {
   env?: Env
   liveDemo?: LiveDemoService
   shareLinks?: ShareLinks
+  /** Hosted checkouts; built from env when omitted. Tests can inject their own. */
+  paymentCheckouts?: PaymentCheckouts
   contactNames?: ContactNames
   /** Test seam: replaces the real OpenID provider when AUTH_ENABLED=true. */
   oidcProvider?: OidcProvider
 }
 
-export function createApp({ env = process.env, liveDemo, shareLinks = createShareLinks({ env }), contactNames: providedContactNames, oidcProvider }: CreateAppOptions = {}) {
+export function createApp({ env = process.env, liveDemo, shareLinks = createShareLinks({ env }), paymentCheckouts: providedPaymentCheckouts, contactNames: providedContactNames, oidcProvider }: CreateAppOptions = {}) {
   const builtInFlowIds = bundledFlowIds()
   const config = liveDemo?.config ?? getLiveDemoConfig(withBundledAlwaysOnFlow(env), projectRoot, builtInFlowIds)
   if (!liveDemo && config.alwaysOnFlowPath === bundledAlwaysOnFlowPath) config.trustedAlwaysOnFlowIds = builtInFlowIds
   const service = liveDemo ?? new LiveDemoService(config)
+  // Settled checkouts continue their Live session. The closure runs later, so it can refer to `service` here.
+  const paymentCheckouts = providedPaymentCheckouts ?? createPaymentCheckouts({ env, onSettled: (record) => service.settlePayment(record) })
+  service.useCheckouts(paymentCheckouts)
   const contactNames = providedContactNames ?? resolveContactNames(env, config.storagePath)
   const auth = createAuth(env, oidcProvider)
   return createServer(async (request, response) => {
@@ -301,6 +307,7 @@ export function createApp({ env = process.env, liveDemo, shareLinks = createShar
     try {
       if (await auth.handle(request, response, url)) return
       if (await shareLinks.handle(request, response, url)) return
+      if (await paymentCheckouts.handle(request, response, url)) return
       if (url.pathname.startsWith('/api/live/') && await handleApi(request, response, url, service, contactNames)) return
       if (url.pathname.startsWith('/webhooks/vonage/') && await handleWebhook(request, response, url, service)) return
     } catch (error) {

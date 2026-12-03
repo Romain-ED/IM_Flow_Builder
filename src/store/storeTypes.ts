@@ -19,6 +19,16 @@ export interface Snapshot {
   pendingOutcome: NodeOutcome | null
 }
 
+/** A hosted checkout the phone is waiting on, opened by a `payment` action. */
+export interface PaymentCheckoutState {
+  nodeId: string
+  action: Extract<Action, { type: 'payment' }>
+  /** Unique per attempt, so a checkout that finishes creating after Restart is cancelled instead of applied. */
+  startedAt: number
+  /** Null while the checkout is being created. */
+  token: string | null
+}
+
 export interface SimulatorState {
   flow: FlowDefinition | null
   flowSource: string
@@ -82,6 +92,8 @@ export interface SimulatorState {
   externalActionModal: Action | null
   /** Page shown in the in-phone web sheet for an `open_url` with `target: in_app`. */
   webSheetUrl: string | null
+  /** The hosted checkout the phone is waiting on, if a `payment` action was tapped. */
+  paymentCheckout: PaymentCheckoutState | null
   activeListSheet: NormalizedMessage | null
   boardingPassPreview: NormalizedMessage | null
 
@@ -132,6 +144,8 @@ export interface SimulatorState {
   closeBoardingPassPreview: () => void
   closeExternalActionModal: () => void
   closeWebSheet: () => void
+  /** Cancels the waiting payment checkout on the server, then continues the flow on its `cancelled` branch. */
+  cancelPaymentCheckout: () => void
   showToast: (message: string) => void
   dismissToast: () => void
 

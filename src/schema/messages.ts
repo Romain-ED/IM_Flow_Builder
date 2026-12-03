@@ -60,6 +60,26 @@ export const actionSchema = z.discriminatedUnion('type', [
      */
     target: z.enum(['external', 'in_app']).optional(),
   }),
+  /**
+   * Opens a hosted payment checkout (server/paymentCheckouts.ts). Tapping it shows the
+   * checkout in the phone, and the scenario continues at `paid` or `cancelled`. Text
+   * fields accept {{variables}}. The server validates the amount, currency, and detail rows.
+   */
+  z.object({
+    type: z.literal('payment'),
+    ...actionBase,
+    merchant: z.string().min(1).max(80),
+    recipient: z.string().min(1).max(80),
+    item: z.string().min(1).max(120),
+    amount: z.union([z.string(), z.number()]),
+    currency: z.string().regex(/^[A-Za-z]{3}$/),
+    reference: z.string().max(64).optional(),
+    details: z.array(z.object({ label: z.string().min(1).max(40), value: z.string().min(1).max(120) })).max(6).optional(),
+    /** Next node when the customer pays. */
+    paid: z.string().min(1),
+    /** Next node when the customer cancels, closes the page, or the checkout expires. */
+    cancelled: z.string().min(1),
+  }),
   z.object({
     type: z.literal('call'),
     ...actionBase,

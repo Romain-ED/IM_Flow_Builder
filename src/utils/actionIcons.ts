@@ -1,9 +1,10 @@
-import { ExternalLink, Phone, MapPin, Calendar, Sparkles, ArrowRight, type LucideIcon } from 'lucide-react'
+import { ExternalLink, Phone, MapPin, Calendar, CreditCard, Sparkles, ArrowRight, type LucideIcon } from 'lucide-react'
 import type { Action } from '../schema/messages'
 
 export const ACTION_ICONS: Record<Action['type'], LucideIcon> = {
   reply: ArrowRight,
   open_url: ExternalLink,
+  payment: CreditCard,
   call: Phone,
   location: MapPin,
   calendar: Calendar,
