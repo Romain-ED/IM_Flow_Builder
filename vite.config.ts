@@ -61,8 +61,24 @@ export default defineConfig(() => {
           // marketing photo (the Beerlao event promo is ~2.5 MB) — raised
           // with headroom for future real assets, not tuned to one file.
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          // SSO routes must always reach the server, never the cached app shell.
-          navigateFallbackDenylist: [/^\/auth\//, /^\/api\//],
+          // index.html stays out of the precache. A precached copy would answer a visit to /index.html
+          // without the server's SSO gate (server/auth.ts).
+          globIgnores: ['**/node_modules/**/*', '**/index.html'],
+          // No precache navigation fallback. Every page load goes to the server first, so the SSO gate runs.
+          // The cached page is used only when the network request fails (offline).
+          navigateFallback: undefined,
+          runtimeCaching: [
+            {
+              // SSO routes (/auth/, /api/) are excluded and always go straight to the network.
+              urlPattern: ({ request, url }) => request.mode === 'navigate' && !/^\/(auth|api)\//.test(url.pathname),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'pages',
+                // Cache only 200 responses. The default would also store the 302 to sign-in as an opaque response.
+                cacheableResponse: { statuses: [200] },
+              },
+            },
+          ],
         },
       }),
     ],

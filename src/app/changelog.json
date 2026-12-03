@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.39.2",
+    "date": "2026-12-03",
+    "changes": [
+      "Fix: a page load goes to the server first, so the Okta sign-in check runs every time. The offline copy of the app is used only when the network is down. Before, a cached copy could open the app with no session, which showed a blank page until a hard reload."
+    ]
+  },
+  {
     "version": "0.39.1",
     "date": "2026-12-03",
     "changes": [
