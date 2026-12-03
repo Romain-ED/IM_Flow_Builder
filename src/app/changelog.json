@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.41.1",
+    "date": "2026-12-03",
+    "changes": [
+      "Fix: a Live RCS message that Vonage refuses no longer strands the conversation. The session rolls back to its state before that message, and Vonage's retry of the same delivery runs again.",
+      "Enhancement: Live RCS diagnostics record a provider_rejected entry with Vonage's title, detail, and invalid parameters, plus the shape of the message that was sent. Phone numbers and checkout tokens are masked."
+    ]
+  },
+  {
     "version": "0.41.0",
     "date": "2026-12-03",
     "changes": [

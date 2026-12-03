@@ -239,6 +239,60 @@ function providerErrorDetail(payload: Json): string {
   }
 }
 
+/** Raised when Vonage refuses an outbound message. `details` is already masked: phone numbers and token-like strings are removed. */
+export class ProviderRejectedError extends Error {
+  httpStatus: number
+  details: Json
+
+  constructor(message: string, httpStatus: number, details: Json) {
+    super(message)
+    this.name = 'ProviderRejectedError'
+    this.httpStatus = httpStatus
+    this.details = details
+  }
+}
+
+function maskProviderText(value: unknown, limit = 300): string {
+  return boundedText(String(value).replace(/\d{7,}/g, '[number]').replace(/eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[token]'), limit)
+}
+
+/** A URL without its long path segments, so a checkout token never reaches the diagnostics. */
+function redactedUrl(value: string): string {
+  try {
+    const url = new URL(value)
+    return `${url.protocol}//${url.host}${url.pathname.replace(/[A-Za-z0-9_-]{20,}/g, '[token]')}`
+  } catch {
+    return '[invalid url]'
+  }
+}
+
+/** Keeps the fields Vonage uses to explain a rejection, plus the shape of the message that was sent. */
+function describeRejectedMessage(payload: Json, outbound: Json): Json {
+  const pick = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? maskProviderText(value) : undefined)
+  const invalidParameters = Array.isArray(payload?.invalid_parameters)
+    ? payload.invalid_parameters.slice(0, 5).map((item: Json) => ({ name: pick(item?.name), reason: pick(item?.reason ?? item?.message) }))
+    : undefined
+  const suggestions: Json[] = Array.isArray(outbound.suggestions) ? outbound.suggestions : []
+  return {
+    response: {
+      title: pick(payload?.title),
+      type: pick(payload?.type),
+      detail: pick(payload?.detail),
+      fields: payload && typeof payload === 'object' ? Object.keys(payload).slice(0, 20) : [],
+      ...(invalidParameters ? { invalidParameters } : {}),
+    },
+    request: {
+      messageType: pick(outbound.message_type),
+      textLength: typeof outbound.text === 'string' ? outbound.text.length : null,
+      suggestions: suggestions.slice(0, 11).map((suggestion) => ({
+        type: pick(suggestion.type),
+        labelLength: typeof suggestion.text === 'string' ? suggestion.text.length : null,
+        url: typeof suggestion.url === 'string' ? redactedUrl(suggestion.url) : undefined,
+      })),
+    },
+  }
+}
+
 export class VonageRcsGateway implements RcsGateway {
   config: LiveDemoConfig
   fetch: typeof fetch
@@ -249,22 +303,52 @@ export class VonageRcsGateway implements RcsGateway {
   }
 
   async send(content: LiveContent, recipient: string | null = this.config.recipient): Promise<GatewayResult> {
+    const outbound = toVonageRcsMessage(content, { ...this.config, recipient })
     const response = await this.fetch(this.config.vonageApiUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${createApplicationJwt(this.config)}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(toVonageRcsMessage(content, { ...this.config, recipient })),
+      body: JSON.stringify(outbound),
       signal: AbortSignal.timeout(10_000),
     })
     const payload: Json = await response.json().catch(() => ({}))
     if (!response.ok) {
       const detail = providerErrorDetail(payload)
-      throw new Error(`Vonage Messages API rejected the message (${response.status})${detail ? `: ${detail}` : '.'}`)
+      throw new ProviderRejectedError(
+        `Vonage Messages API rejected the message (${response.status})${detail ? `: ${detail}` : '.'}`,
+        response.status,
+        describeRejectedMessage(payload, outbound),
+      )
     }
     return { providerMessageId: payload.message_uuid ?? payload.uuid ?? randomUUID(), status: 'submitted', content }
   }
+}
+
+/** The parts of a session that one inbound message can change. Restored when routing fails, so the retried delivery starts from the same state. */
+function captureRoutingState(session: LiveSession): Json {
+  return structuredClone({
+    variables: session.variables,
+    currentNodeId: session.currentNodeId,
+    status: session.status,
+    pendingInput: session.pendingInput,
+    pendingPayment: session.pendingPayment ?? null,
+    correlation: session.correlation,
+    processedInbound: session.processedInbound,
+    outbound: session.outbound,
+    events: session.events,
+    timeline: session.timeline,
+    nextTimelineOrdinal: session.nextTimelineOrdinal,
+    timelineTruncated: session.timelineTruncated,
+    activity: session.activity,
+    provider: session.provider,
+    updatedAt: session.updatedAt,
+  })
+}
+
+function restoreRoutingState(session: LiveSession, state: Json) {
+  Object.assign(session, state)
 }
 
 function event(session: LiveSession, type: string, details: Record<string, unknown> = {}) {
@@ -452,8 +536,21 @@ function safeDiagnostic(entry: Json, index: number) {
     ...(entry.sessionStatus ? { sessionStatus: boundedText(String(entry.sessionStatus), 40) } : {}),
     ...(typeof entry.recognized === 'boolean' ? { recognized: entry.recognized } : {}),
     ...(entry.messageType ? { messageType: boundedText(entry.messageType, 80) } : {}),
+    ...(typeof entry.httpStatus === 'number' ? { httpStatus: entry.httpStatus } : {}),
+    ...(entry.providerRejection ? { providerRejection: maskDeep(entry.providerRejection) } : {}),
     ...Object.fromEntries(Object.entries(masked).filter(([, value]) => value !== null)),
   }
+}
+
+/** Masks every string in a diagnostic value, however deeply it is nested. */
+function maskDeep(value: Json, depth = 0): Json {
+  if (depth > 4) return '[omitted]'
+  if (typeof value === 'string') return maskProviderText(value)
+  if (Array.isArray(value)) return value.slice(0, 20).map((item: Json) => maskDeep(item, depth + 1))
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).slice(0, 30).map(([key, item]) => [key, maskDeep(item, depth + 1)]))
+  }
+  return value
 }
 
 /** Vonage reports a rejection reason in the status callback's `error` object: `title` is the numeric code, `detail` the text. */
@@ -775,6 +872,11 @@ export class LiveDemoService {
     }
   }
 
+  /** Forgets a delivery's replay id after a failed attempt, so Vonage's retry of that delivery is processed rather than ignored as a duplicate. */
+  releaseWebhookReplayId(jti: string | null | undefined) {
+    if (jti) this.webhookReplayIds.delete(jti)
+  }
+
   claimWebhookReplayId(jti: string | null | undefined): boolean {
     if (!jti) return true
     const nowMs = Date.now()
@@ -1071,7 +1173,6 @@ export class LiveDemoService {
     const eventId = payloadSummary.eventId
     if (!eventId) throw new Error('Inbound callback has no event identifier.')
     const postbackId = payloadSummary.postbackId
-    const text = payload.text ?? payload.message?.text
     let session: LiveSession | null | undefined = this.store.list().find((candidate) => candidate.processedInbound.includes(eventId) || (postbackId && candidate.correlation[postbackId]) || ((candidate.status === 'awaiting_trigger' || candidate.status === 'awaiting_reply') && (this.config.mode !== 'vonage' || normalizedAddress(payload.from) === normalizedAddress(candidate.recipient))))
     // "RCS MENU" is a global keyword: it restarts the menu even when the sender still has a session that
     // is waiting for a reply (e.g. the menu was shown earlier and never tapped). It never overrides a
@@ -1108,6 +1209,22 @@ export class LiveDemoService {
       })
     }
 
+    // Routing can send messages and fail partway. On failure the session goes back to its state before this
+    // delivery, so Vonage's retry routes it again instead of finding a session that has already moved on.
+    const rollback = captureRoutingState(session)
+    try {
+      return await this.routeInbound(session, payload, eventId, postbackId)
+    } catch (error) {
+      restoreRoutingState(session, rollback)
+      this.store.save(session)
+      this.recordDiagnostic({ type: 'inbound_rolled_back', sessionId: session.id, eventId, postbackId, error: error instanceof Error ? error.message : 'Unknown error.' })
+      throw error
+    }
+  }
+
+  /** Applies one inbound message to a session. A failed send throws, and handleInbound restores the session. */
+  private async routeInbound(session: LiveSession, payload: Json, eventId: string, postbackId: ReturnType<typeof summarizeInboundPayload>['postbackId']) {
+    const text = payload.text ?? payload.message?.text
     let next: string | undefined
     let recognized = false
     let recognizedReplyLabel: string | null = null

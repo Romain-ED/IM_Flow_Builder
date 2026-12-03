@@ -2,7 +2,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { getLiveDemoConfig, LiveDemoService, summarizeInboundPayload, verifyWebhook } from './liveDemo.js'
+import { getLiveDemoConfig, LiveDemoService, ProviderRejectedError, summarizeInboundPayload, verifyWebhook } from './liveDemo.js'
 import { isValidContactPhone, MAX_CONTACT_NAME_LENGTH, resolveContactNames, type ContactNames } from './contactNames.js'
 import { createAuth, type OidcProvider } from './auth.js'
 import { createShareLinks, type ShareLinks } from './shareLinks.js'
@@ -212,6 +212,7 @@ async function handleApi(request: IncomingMessage, response: ServerResponse, url
 async function handleWebhook(request: IncomingMessage, response: ServerResponse, url: URL, liveDemo: LiveDemoService): Promise<boolean> {
   if (request.method !== 'POST' || !url.pathname.startsWith('/webhooks/vonage/')) return false
   let payload: Json = null
+  let replayId: string | null = null
   try {
     const rawBody = await readBody(request)
     const verification = verifyWebhook(liveDemo.config, rawBody, request.headers.authorization)
@@ -232,6 +233,7 @@ async function handleWebhook(request: IncomingMessage, response: ServerResponse,
       sendJson(response, 202, { accepted: true, duplicate: true })
       return true
     }
+    replayId = verification.jti ?? null
     payload = readJson(rawBody)
     liveDemo.recordDiagnostic({ type: 'webhook_received', route: url.pathname, ...summarizeInboundPayload(payload) })
     let result: Json
@@ -255,12 +257,17 @@ async function handleWebhook(request: IncomingMessage, response: ServerResponse,
     sendJson(response, 202, { accepted: true })
     return true
   } catch (error) {
+    // Free the replay id, so Vonage's retry of this delivery is processed instead of ignored as a duplicate.
+    liveDemo.releaseWebhookReplayId(replayId)
     liveDemo.recordDiagnostic({
       type: 'webhook_error',
       route: url.pathname,
       ...(payload ? summarizeInboundPayload(payload) : {}),
       error: error instanceof Error ? error.message : 'Unexpected webhook error.',
     })
+    if (error instanceof ProviderRejectedError) {
+      liveDemo.recordDiagnostic({ type: 'provider_rejected', route: url.pathname, httpStatus: error.httpStatus, providerRejection: error.details })
+    }
     apiError(response, error)
     return true
   }
